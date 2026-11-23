@@ -419,6 +419,17 @@ function withCors(res) {
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+    if (url.pathname === '/download' || url.pathname === '/download/') {
+      if (!['GET','HEAD'].includes(request.method)) return new Response('Use GET to download the game.', {status:405,headers:{Allow:'GET, HEAD'}});
+      const asset=await env.ASSETS.fetch(new Request(new URL('/game-download.bin',url),{method:request.method}));
+      if (!asset.ok) return new Response('The game download is unavailable. Please try again later.',{status:503,headers:{'Cache-Control':'no-store'}});
+      const headers=new Headers(asset.headers);
+      headers.set('Content-Type','text/html; charset=utf-8');
+      headers.set('Content-Disposition','attachment; filename="Ashtonk!mania.html"');
+      headers.set('Cache-Control','no-store');
+      headers.set('X-Content-Type-Options','nosniff');
+      return new Response(request.method === 'HEAD' ? null : asset.body,{headers});
+    }
     // (Android's share sheet posts shared beatmaps here; the game's service worker takes them — without it, just open the game)
     if (url.pathname === '/share-target') return Response.redirect(new URL('/', url).href, 303);
     // the server owner's admin panel (worker/admin.js): only ever served from here

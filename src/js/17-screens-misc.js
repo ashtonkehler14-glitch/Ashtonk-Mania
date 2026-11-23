@@ -906,6 +906,9 @@ const SkinsScreen = {
  *  (osu!lazer shows its changelog after an update); new players start with everything marked as seen. */
 // What's new: only what a player will notice, in a few words each (no behind-the-scenes changes)
 const CHANGELOG = [
+  { id: '2026.11.23', title: 'Direct game download', sections: [
+    { title: 'Downloads', items: ['Open /download on the game website to immediately download the latest standalone HTML game, with its bundled skins, pictures and fonts.'] }
+  ] },
   { id: '2026.11.18c', title: 'OG chat layout fix', sections: [
     { title: 'Chat', items: ['Fixed misplaced names, avatars and message text in OG mode, including grouped messages on mobile.'] }
   ] },

@@ -37,6 +37,7 @@ self.addEventListener('fetch', e => {
   if (req.method !== 'GET' || req.headers.has('range')) return;
   const url = new URL(req.url);
   if (url.origin === self.location.origin) {
+    if (url.pathname === '/download' || url.pathname === '/download/' || url.pathname === '/game-download.bin') return; // Always download the current file; never cache it as the game page.
     if (url.pathname.startsWith('/api/')) return; // live data
     if (req.mode === 'navigate' || url.pathname === '/' || url.pathname.endsWith('/index.html')) { e.respondWith(page(req, e)); return; }
     e.respondWith(req.cache === 'no-cache' || req.cache === 'reload' || req.cache === 'no-store' ? networkFirst(req, ASSETS) : cacheFirst(req, ASSETS, e));
