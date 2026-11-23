@@ -483,7 +483,7 @@ async function openPlayer(pid, inPlace) {
 
 /** A single-use sign-in code, not the player's unrecoverable permanent secret. Never kept in browser storage. */
 function playerCodeBox(p) {
-  if (p.admin || p.role || p.deleted || p.banned) return null;
+  if (((p.admin || p.role) && !ME.owner) || p.deleted || p.banned) return null;
   const result = h('div.code-result', { hidden: true, 'data-private': true }), status = h('p.muted.small', { role: 'status' });
   let timer;
   const make = h('button.primary', { onclick: async () => {

@@ -2962,7 +2962,7 @@ export class Matchmaker {
       }
       case 'playerCode': {
         if (!pid || !P.auth.has(pid) || P.deleted.has(pid)) return noPlayer();
-        if (P.isStaff(pid)) return json({ error: 'Sign-in codes cannot be issued for the owner or admins.' }, 403);
+        if (P.isStaff(pid) && !owner) return json({ error: 'Only the owner can issue sign-in codes for admins.' }, 403);
         if (P.isBanned(pid)) return json({ error: 'Lift the ban before issuing a sign-in code.' }, 400);
         if (!this.allowTry('recovery:' + actor, 20)) return json({ error: 'Too many codes. Try again in a few minutes.' }, 429);
         const st = this.state.storage;
@@ -3228,7 +3228,7 @@ export class Matchmaker {
         await tx.delete('rc:' + hash);
         if (await tx.get('rcp:' + t.pid) === hash) await tx.delete('rcp:' + t.pid);
         // Consumed atomically, including invalid/expired codes. A demotion or code rotation revokes it too.
-        return t.exp > Date.now() && P.auth.has(t.pid) && !P.deleted.has(t.pid) && !P.isBanned(t.pid) && !P.isStaff(t.pid) &&
+        return t.exp > Date.now() && P.auth.has(t.pid) && !P.deleted.has(t.pid) && !P.isBanned(t.pid) && (!P.isStaff(t.pid) || t.actor === 'owner') &&
           (t.actor === 'owner' || P.roles.has(t.actor)) && (P.codeOf.get(t.pid) || '') === t.ch ? t : null;
       }) : null;
       const target = c ? P.codes.get(codeHash(c)) || recovery?.pid : null;

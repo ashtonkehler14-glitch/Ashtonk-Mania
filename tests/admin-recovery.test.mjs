@@ -44,10 +44,10 @@ test('replacement, explicit revocation, expiry and code rotation revoke temporar
   assert.equal((await link(rotated.code)).status, 401);
 });
 
-test('recovery codes cannot be issued by non-admins or for staff/banned/deleted/missing accounts', async () => {
+test('recovery codes reject non-admins, staff-to-staff access and banned/deleted/missing accounts', async () => {
   const { m, issue } = setup();
   assert.equal((await issue('outsider1')).status, 401);
-  assert.equal((await issue('owner', { pid: 'admin001' })).status, 403);
+  assert.equal((await issue('admin001', { pid: 'admin001' })).status, 403);
   m.presence.bans.set(pid, { until: Date.now() + 60000 }); assert.equal((await issue()).status, 400);
   m.presence.bans.delete(pid); m.presence.deleted.add(pid); assert.equal((await issue()).status, 400);
   assert.equal((await issue('owner', { pid: 'missing01' })).status, 400);
@@ -68,4 +68,49 @@ test('signing out other devices revokes unredeemed temporary sign-in codes', asy
   const { m, issue, link } = setup(); const d = await (await issue()).json();
   const r = await m.account('others', new Request('https://internal/', { method: 'POST', body: JSON.stringify({ pid, key: 'player-device-key-0123456789' }) }));
   assert.equal(r.status, 200); assert.equal((await link(d.code)).status, 401);
+});
+
+
+test('the owner can issue and redeem single-use codes for admins and the owner account', async () => {
+  const { m, issue, link, data } = setup();
+  const P = m.presence;
+  P.join('o', { pid: 'owner001', key: 'owner-device-key-0123456789', name: 'Owner' });
+  P.setCode('owner001', codeHash('BBBBBBBBBBBBBBBB'));
+  for (const target of ['admin001', 'owner001']) {
+    const before = P.keyHashes(target).slice();
+    assert.equal((await issue('admin001', { pid: target })).status, 403);
+    const response = await issue('owner', { pid: target });
+    assert.equal(response.status, 200);
+    const { code } = await response.json();
+    assert.equal(JSON.stringify([...data]).includes(code), false);
+    assert.equal(JSON.stringify(m.adminLog).includes(code), false);
+    const result = await link(code);
+    assert.equal(result.status, 200);
+    assert.equal((await result.json()).pid, target);
+    assert.ok(before.every(k=>P.keyHashes(target).includes(k)), 'Existing devices remain signed in');
+    assert.equal((await link(code)).status, 401, 'Staff codes are also single-use');
+    if (target === 'admin001') assert.ok(P.roles.has(target));
+    else assert.equal(P.isAdmin(target), true);
+  }
+});
+
+test('promoting a player blocks an existing non-owner recovery code', async () => {
+  const { m, issue, link } = setup();
+  const { code } = await (await issue('admin001')).json();
+  m.presence.adminRole(pid, { name: 'Moderator' });
+  assert.equal((await link(code)).status, 401);
+});
+
+test('owner-issued admin recovery codes still support revocation, expiry and rotation', async () => {
+  const { m, data, issue, link } = setup();
+  const target = { pid: 'admin001' };
+  const first = await (await issue('owner', target)).json();
+  await issue('owner', { ...target, revoke:true });
+  assert.equal((await link(first.code)).status, 401);
+  const second = await (await issue('owner', target)).json();
+  data.get('rc:' + codeHash(second.code)).exp = Date.now() - 1;
+  assert.equal((await link(second.code)).status, 401);
+  const third = await (await issue('owner', target)).json();
+  m.presence.setCode(target.pid, codeHash('CCCCCCCCCCCCCCCC'));
+  assert.equal((await link(third.code)).status, 401);
 });

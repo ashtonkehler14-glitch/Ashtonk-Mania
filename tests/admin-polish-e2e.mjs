@@ -69,6 +69,22 @@ try {
   await panel.getByRole('button', { name: 'Revoke code', exact: true }).click();
   assert.equal((await fetch(url + '/api/account/link', { method: 'POST', body: JSON.stringify({ code: revoked }) })).status, 401);
   assert.equal(await panel.locator('.code-result').isVisible(), false);
+  // Owner recovery remains available after the target becomes an admin.
+  assert.equal((await panel.evaluate(pid=>api('role',{pid,name:'Moderator',colour:'#66ccff'}),identity.pid)).ok,true);
+  await panel.evaluate(()=>{location.hash='overview';});await panel.waitForSelector('main .grid');
+  await panel.evaluate(pid=>{location.hash='players/'+pid;},identity.pid);
+  await panel.getByRole('button',{name:'Get sign-in code',exact:true}).click();
+  const staffRecovery=await panel.getByRole('textbox',{name:'Player sign-in code',exact:true}).inputValue();
+  const staffLink=await fetch(url+'/api/account/link',{method:'POST',body:JSON.stringify({code:staffRecovery})});
+  assert.equal(staffLink.status,200);assert.equal((await staffLink.json()).pid,identity.pid);
+  const staffContext=await browser.newContext(), staffPanel=await staffContext.newPage();
+  staffPanel.on('pageerror',e=>errors.push(e.message));
+  await staffPanel.goto(url+'/admin');await staffPanel.fill('#code',identity.code);await staffPanel.click('#go');await staffPanel.waitForSelector('.top');
+  await staffPanel.evaluate(pid=>{location.hash='players/'+pid;},identity.pid);
+  await staffPanel.waitForSelector('.account-access, .danger-zone, main .player-head, main .card');
+  await staffPanel.waitForFunction(()=>document.querySelector('main')?.textContent.includes('only the owner can act on them'));
+  assert.equal(await staffPanel.getByRole('button',{name:'Get sign-in code',exact:true}).count(),0,'Staff cannot request another staff account code');
+  await staffContext.close();
   for (const tab of ['reports', 'players', 'announce', 'chat', 'boards', 'playlists', 'daily', 'log']) {
     await panel.evaluate(tab => { location.hash = tab; }, tab);
     await panel.waitForFunction(tab => document.querySelector('.hero h2')?.textContent.toLowerCase() === ({ announce: 'announcements', boards: 'leaderboards', daily: 'weekly challenge' }[tab] || tab), tab);
