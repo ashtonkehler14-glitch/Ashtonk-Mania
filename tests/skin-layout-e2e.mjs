@@ -113,6 +113,21 @@ try {
   });
   await page.waitForFunction(() => SkinEditor.on && GameplayScreen.renderer?._hudRects.stageLeft && GameplayScreen.renderer._hudRects.hp && GameplayScreen.s?.running);
   assert.deepEqual(await page.evaluate(() => Settings.get('hud.layout')), {}, 'The imported skin starts with its own layout');
+  const hitBefore=await page.evaluate(()=>{SkinEditor.setSection('stage');SkinEditor.select('receptorpos');return GameplayScreen.renderer.hitY;});
+  const receptor=page.getByRole('slider',{name:'Receptor position',exact:true});
+  await receptor.evaluate(el=>{el.value='-24';el.dispatchEvent(new Event('input',{bubbles:true}));el.dispatchEvent(new Event('change',{bubbles:true}));});
+  const movedReceptors=await page.evaluate(()=>({hit:GameplayScreen.renderer.hitY,offset:Settings.get('skin.receptorOffset'),visual:GameplayScreen.renderer._receptorY()-GameplayScreen.renderer.hitY,expected:-24*GameplayScreen.renderer.s}));
+  assert.equal(movedReceptors.hit,hitBefore);assert.equal(movedReceptors.offset,-24);assert.ok(Math.abs(movedReceptors.visual-movedReceptors.expected)<1e-6);
+  await page.waitForFunction(()=>document.querySelector('.se-hitline .se-label')?.textContent==='Receptor position');
+  await page.locator('.se-hitline').hover();
+  const receptorLine=await page.locator('.se-hitline').boundingBox();
+  await page.mouse.move(receptorLine.x+receptorLine.width/2,receptorLine.y+receptorLine.height/2);await page.mouse.down();await page.mouse.move(receptorLine.x+receptorLine.width/2,receptorLine.y-15,{steps:5});await page.mouse.up();
+  const draggedReceptors=await page.evaluate(()=>({offset:Settings.get('skin.receptorOffset'),selected:SkinEditor.sel,section:SkinEditor.section,up:GameplayScreen.renderer.up}));
+  assert.ok(draggedReceptors.offset<-24,'Imported receptor artwork can be dragged: '+JSON.stringify(draggedReceptors));
+  assert.equal(await page.evaluate(()=>GameplayScreen.renderer.hitY),hitBefore);
+  await page.evaluate(()=>SkinEditor.undoStep());assert.equal(await page.evaluate(()=>Settings.get('skin.receptorOffset')),-24);
+  await page.evaluate(()=>SkinEditor.undoStep());assert.equal(await page.evaluate(()=>Settings.get('skin.receptorOffset')),0);
+
   assert.equal(await page.locator('.se-advanced').evaluate(el => el.open), false, 'Each editor opens with Advanced collapsed');
   const sideBefore = await page.evaluate(() => ({ ...GameplayScreen.renderer._hudRects.stageLeft }));
   await page.locator('.se-advanced > summary').click();

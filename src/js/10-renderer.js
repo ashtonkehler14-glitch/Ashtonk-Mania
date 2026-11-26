@@ -652,8 +652,12 @@ class ManiaRenderer {
     ctx.fillStyle = gr;
     ctx.fillRect(0, y0, this.stageW, y1 - y0);
   }
+  _receptorY() {
+    const offset = clamp(Number(Settings.get('skin.receptorOffset')) || 0, -120, 120);
+    return this.hitY + (offset ? offset * this.s : 0);
+  }
   _drawKeys(g, realNow = performance.now()) {
-    const L = this.layout, K = L.keys, H = this.H;
+    const L = this.layout, K = L.keys, H = this.H, keyY = this._receptorY();
     // (the receptors as see-through as the skin editor's "Receptor opacity" says)
     const op = clamp((Settings.get('skin.receptorAlpha') ?? 100) / 100, 0, 1);
     if (op <= 0) return;
@@ -672,13 +676,13 @@ class ManiaRenderer {
         // the notes are, so the receptor keeps the shape the skin drew instead of stretching tall in narrow lanes)
         const ks = L.keyScale || 1, own = (L.columnWidth[i] || L.columnWidth[0] || 1) * this.s, cs = own > 0 ? this.colW[i] / own : 1;
         const h = t.h * this.u * ks * cs, hs = this._hitYSkin ?? this.hitY;
-        this._cropImg(t.img, this.colX[i], this.hitY + (H - hs) * ks * cs - h, this.colW[i], h, flip);
+        this._cropImg(t.img, this.colX[i], keyY + (H - hs) * ks * cs - h, this.colW[i], h, flip);
       } else {
         // built-in keys: drawn at their own proportions (tall enough to reach the screen edge), the receptor
         // (t.anchor down the texture) centred on the notes as they're hit
         const h = t.h * (this.colW[i] / t.w);
         const nh = this._noteH(L.tex.note[i], i);
-        const top = this.hitY - nh / 2 - h * (t.anchor ?? 0.25);
+        const top = keyY - nh / 2 - h * (t.anchor ?? 0.25);
         this._spriteImg(t.img, this.colX[i], top, this.colW[i], h, flip);
       }
     }
@@ -926,28 +930,29 @@ class ManiaRenderer {
     // (WOM's stage hint — a thick grey line across the stage at the hit position — is left out: it read as clutter)
     ctx.globalAlpha = ro;
     // receptors
+    const keyY = this._receptorY();
     const ms = this.colW[0] * ns;
     for (let i = 0; i < K; i++) {
       const cx = this.colX[i] + this.colW[i] / 2, on = lit && g.held[i];
       if (style === 'bars') {
-        ctx.fillStyle = '#1a1a1a'; this._womRect(this.colX[i], this.hitY, this.colW[i], H - this.hitY);
+        ctx.fillStyle = '#1a1a1a'; this._womRect(this.colX[i], keyY, this.colW[i], Math.max(0, H - keyY));
         // WOM's marker: a 40 px rounded square turned 45° below the line (40 of its ~105 px column: scaled to ours)
         // (sized to fit the key area under the line — the turned square is 1.41× its side tall — and centred in it)
-        const area = H - this.hitY, mk = Math.min(this.colW[i] * 0.38, area * 0.6), my = this.hitY + area / 2 - 0.53 * mk;
+        const area = Math.max(0, H - keyY), mk = Math.min(this.colW[i] * 0.38, area * 0.6), my = keyY + area / 2 - 0.53 * mk;
         ctx.fillStyle = on ? cols[i].tap : '#4d4d4d';
         ctx.save(); ctx.translate(cx, this.up ? H - my : my); ctx.rotate(this.up ? -Math.PI / 4 * 3 : Math.PI / 4);
         ctx.beginPath(); ctx.roundRect(-mk / 8, -mk / 8, mk, mk, mk / 8); ctx.fill(); ctx.restore();
       } else if (style === 'circles' || style === 'diamonds') {
-        const yy = this.up ? H - (this.hitY - ms / 2) : this.hitY - ms / 2;
+        const yy = this.up ? H - (keyY - ms / 2) : keyY - ms / 2;
         ctx.save(); ctx.translate(cx, yy); ctx.strokeStyle = '#b3b3b3'; ctx.lineWidth = 4 * d; ctx.beginPath();
         if (style === 'circles') ctx.arc(0, 0, ms / 2, 0, Math.PI * 2);
         else { const r = ms / Math.SQRT2; ctx.rotate(Math.PI / 4); ctx.roundRect(-r / 2, -r / 2, r, r, 8 * d); }
         ctx.stroke(); ctx.restore();
-        if (on) { ctx.globalAlpha = 0.7 * ro; this._womBlit(this._womSprite(style, '#fff', ms), cx, this.hitY - ms / 2); ctx.globalAlpha = ro; }
+        if (on) { ctx.globalAlpha = 0.7 * ro; this._womBlit(this._womSprite(style, '#fff', ms), cx, keyY - ms / 2); ctx.globalAlpha = ro; }
       } else {
         const ang = this.womArrow[i] || 0, out = style === 'arrows' ? 'arrowOutline' : 'thickArrowOutline';
-        this._womBlit(this._womSprite(out, '#fff', ms, false, ang), cx, this.hitY - ms / 2);
-        if (on) { ctx.globalAlpha = 0.7 * ro; this._womBlit(this._womSprite(style, '#fff', ms, false, ang), cx, this.hitY - ms / 2); ctx.globalAlpha = ro; }
+        this._womBlit(this._womSprite(out, '#fff', ms, false, ang), cx, keyY - ms / 2);
+        if (on) { ctx.globalAlpha = 0.7 * ro; this._womBlit(this._womSprite(style, '#fff', ms, false, ang), cx, keyY - ms / 2); ctx.globalAlpha = ro; }
       }
     }
     ctx.globalAlpha = 1;

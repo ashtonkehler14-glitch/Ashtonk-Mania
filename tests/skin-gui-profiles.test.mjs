@@ -106,3 +106,19 @@ test('column width and related geometry migrate to the active layout and stay se
   await S.import(S.export()); S.useGui('default', 7);
   assert.equal(S.get('gameplay.laneWidth'), 1.1); assert.equal(S.get('gameplay.laneSpacing'), 4); assert.equal(S.get('gameplay.noteBorderColor'), '#ff1122');
 });
+
+
+test('independent receptor position previews, undoes, resets and persists per imported skin and key count', async () => {
+  const { S, e } = setup();
+  const d = e.stageDef('receptorpos');
+  assert.ok(d);S.useGui('imported-A',4);S.set('gameplay.hitPositionOffset',-12);
+  const before=e.snapshot();e.preview(d,-35);e.setStage(d,-35,before);
+  assert.equal(S.get('skin.receptorOffset'),-35);assert.equal(S.get('gameplay.hitPositionOffset'),-12);
+  e.undoStep();assert.equal(S.get('skin.receptorOffset'),0);assert.equal(S.get('gameplay.hitPositionOffset'),-12);
+  e.setStage(d,-35);S.useGui('imported-A',7);assert.equal(S.get(d.key),0);e.setStage(d,18);
+  S.useGui('imported-B',4);assert.equal(S.get(d.key),0);
+  S.useGui('imported-A',4);assert.equal(S.get(d.key),-35);
+  const saved=S.export();await S.import(saved);assert.equal(S.get(d.key),-35);
+  e.resetAll();assert.equal(S.get(d.key),0);
+  S.useGui('imported-A',7);assert.equal(S.get(d.key),18);
+});

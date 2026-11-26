@@ -15546,6 +15546,7 @@ const SETTINGS_SCHEMA = [
   { x: 1, s: 'Skin', k: 'wom.stageOpacity', d: 0.5 },
   { x: 1, s: 'Skin', k: 'wom.stageSidesOpacity', d: 1 },
   { x: 1, s: 'Skin', k: 'wom.receptorOpacity', d: 1 },
+  { x: 1, s: 'Skin', k: 'skin.receptorOffset', l: 'Receptor position', t: 'range', d: 0, min: -120, max: 120, step: 1 },
   { x: 1, s: 'Skin', k: 'skin.receptorAlpha', d: 100 }, // (the skin editor's "Receptor opacity", %: any skin's keys)
   { x: 1, s: 'Skin', k: 'wom.receptorLighting', d: true },
   { x: 1, s: 'Skin', k: 'wom.hudY', d: 0.66 },
@@ -15590,7 +15591,7 @@ const Settings = {
   schema: new Map(SETTINGS_SCHEMA.map(s => [s.k, s])),
   EMPTY_GUI: Object.freeze({}),
   // Editor sizing, spacing, stage placement and HUD appearance belong to the same skin/key-count layout.
-  GUI_KEYS: new Set(['hud.layout', 'gameplay.hitPositionOffset', 'skin.receptorAlpha', 'skin.scale',
+  GUI_KEYS: new Set(['hud.layout', 'gameplay.hitPositionOffset', 'skin.receptorOffset', 'skin.receptorAlpha', 'skin.scale',
     'gameplay.laneWidth', 'gameplay.laneSpacing', 'gameplay.stagePosition', 'gameplay.stageOffset', 'gameplay.stageOpacity', 'gameplay.noteBorderWidth', 'gameplay.noteBorderColor',
     'wom.noteScale', 'wom.hitPositionOffset', 'wom.laneWidthAdjustment', 'wom.laneSpacing', 'wom.stagePosition', 'wom.stageOpacity', 'wom.stageSidesOpacity', 'wom.receptorOpacity', 'wom.hudY',
     ...SETTINGS_SCHEMA.filter(s => s.editor === 'hud').map(s => s.k)]),
@@ -18268,8 +18269,12 @@ class ManiaRenderer {
     ctx.fillStyle = gr;
     ctx.fillRect(0, y0, this.stageW, y1 - y0);
   }
+  _receptorY() {
+    const offset = clamp(Number(Settings.get('skin.receptorOffset')) || 0, -120, 120);
+    return this.hitY + (offset ? offset * this.s : 0);
+  }
   _drawKeys(g, realNow = performance.now()) {
-    const L = this.layout, K = L.keys, H = this.H;
+    const L = this.layout, K = L.keys, H = this.H, keyY = this._receptorY();
     // (the receptors as see-through as the skin editor's "Receptor opacity" says)
     const op = clamp((Settings.get('skin.receptorAlpha') ?? 100) / 100, 0, 1);
     if (op <= 0) return;
@@ -18288,13 +18293,13 @@ class ManiaRenderer {
         // the notes are, so the receptor keeps the shape the skin drew instead of stretching tall in narrow lanes)
         const ks = L.keyScale || 1, own = (L.columnWidth[i] || L.columnWidth[0] || 1) * this.s, cs = own > 0 ? this.colW[i] / own : 1;
         const h = t.h * this.u * ks * cs, hs = this._hitYSkin ?? this.hitY;
-        this._cropImg(t.img, this.colX[i], this.hitY + (H - hs) * ks * cs - h, this.colW[i], h, flip);
+        this._cropImg(t.img, this.colX[i], keyY + (H - hs) * ks * cs - h, this.colW[i], h, flip);
       } else {
         // built-in keys: drawn at their own proportions (tall enough to reach the screen edge), the receptor
         // (t.anchor down the texture) centred on the notes as they're hit
         const h = t.h * (this.colW[i] / t.w);
         const nh = this._noteH(L.tex.note[i], i);
-        const top = this.hitY - nh / 2 - h * (t.anchor ?? 0.25);
+        const top = keyY - nh / 2 - h * (t.anchor ?? 0.25);
         this._spriteImg(t.img, this.colX[i], top, this.colW[i], h, flip);
       }
     }
@@ -18542,28 +18547,29 @@ class ManiaRenderer {
     // (WOM's stage hint — a thick grey line across the stage at the hit position — is left out: it read as clutter)
     ctx.globalAlpha = ro;
     // receptors
+    const keyY = this._receptorY();
     const ms = this.colW[0] * ns;
     for (let i = 0; i < K; i++) {
       const cx = this.colX[i] + this.colW[i] / 2, on = lit && g.held[i];
       if (style === 'bars') {
-        ctx.fillStyle = '#1a1a1a'; this._womRect(this.colX[i], this.hitY, this.colW[i], H - this.hitY);
+        ctx.fillStyle = '#1a1a1a'; this._womRect(this.colX[i], keyY, this.colW[i], Math.max(0, H - keyY));
         // WOM's marker: a 40 px rounded square turned 45° below the line (40 of its ~105 px column: scaled to ours)
         // (sized to fit the key area under the line — the turned square is 1.41× its side tall — and centred in it)
-        const area = H - this.hitY, mk = Math.min(this.colW[i] * 0.38, area * 0.6), my = this.hitY + area / 2 - 0.53 * mk;
+        const area = Math.max(0, H - keyY), mk = Math.min(this.colW[i] * 0.38, area * 0.6), my = keyY + area / 2 - 0.53 * mk;
         ctx.fillStyle = on ? cols[i].tap : '#4d4d4d';
         ctx.save(); ctx.translate(cx, this.up ? H - my : my); ctx.rotate(this.up ? -Math.PI / 4 * 3 : Math.PI / 4);
         ctx.beginPath(); ctx.roundRect(-mk / 8, -mk / 8, mk, mk, mk / 8); ctx.fill(); ctx.restore();
       } else if (style === 'circles' || style === 'diamonds') {
-        const yy = this.up ? H - (this.hitY - ms / 2) : this.hitY - ms / 2;
+        const yy = this.up ? H - (keyY - ms / 2) : keyY - ms / 2;
         ctx.save(); ctx.translate(cx, yy); ctx.strokeStyle = '#b3b3b3'; ctx.lineWidth = 4 * d; ctx.beginPath();
         if (style === 'circles') ctx.arc(0, 0, ms / 2, 0, Math.PI * 2);
         else { const r = ms / Math.SQRT2; ctx.rotate(Math.PI / 4); ctx.roundRect(-r / 2, -r / 2, r, r, 8 * d); }
         ctx.stroke(); ctx.restore();
-        if (on) { ctx.globalAlpha = 0.7 * ro; this._womBlit(this._womSprite(style, '#fff', ms), cx, this.hitY - ms / 2); ctx.globalAlpha = ro; }
+        if (on) { ctx.globalAlpha = 0.7 * ro; this._womBlit(this._womSprite(style, '#fff', ms), cx, keyY - ms / 2); ctx.globalAlpha = ro; }
       } else {
         const ang = this.womArrow[i] || 0, out = style === 'arrows' ? 'arrowOutline' : 'thickArrowOutline';
-        this._womBlit(this._womSprite(out, '#fff', ms, false, ang), cx, this.hitY - ms / 2);
-        if (on) { ctx.globalAlpha = 0.7 * ro; this._womBlit(this._womSprite(style, '#fff', ms, false, ang), cx, this.hitY - ms / 2); ctx.globalAlpha = ro; }
+        this._womBlit(this._womSprite(out, '#fff', ms, false, ang), cx, keyY - ms / 2);
+        if (on) { ctx.globalAlpha = 0.7 * ro; this._womBlit(this._womSprite(style, '#fff', ms, false, ang), cx, keyY - ms / 2); ctx.globalAlpha = ro; }
       }
     }
     ctx.globalAlpha = 1;
@@ -30119,7 +30125,9 @@ const SkinEditor = {
   // ── the stage: the receptors' hit position and opacity
   STAGE: [
     { id: 'hitpos', key: 'gameplay.hitPositionOffset', name: 'Hit position', icon: 'keyboard', min: -120, max: 60, unit: '', redraw: true,
-      note: 'Where the notes are judged — the receptors. Drag the line on the stage, or slide it here: up is negative, down is positive.' },
+      note: 'Where notes reach the judgment line. Drag the line on the stage, or slide it here: up is negative, down is positive.' },
+    { id: 'receptorpos', key: 'skin.receptorOffset', name: 'Receptor position', icon: 'keyboard', min: -120, max: 120, unit: '', redraw: true,
+      note: 'Moves the receptor artwork independently of the hit position. Works with imported skins. Negative moves up, positive moves down; judgment timing stays the same.' },
     // (a percentage, 100 as the skin draws them: up the arrow keys for more)
     { id: 'keyalpha', key: 'skin.receptorAlpha', name: 'Receptor opacity', label: 'Opacity', icon: 'eye', min: 0, max: 100, unit: '%', def: 100, redraw: true, upMore: true, pct: true,
       note: 'How see-through the receptors (the keys at the bottom of each column) are — 0% hides them. Any skin.' },
@@ -30349,32 +30357,35 @@ const SkinEditor = {
   /** The judgement line on the stage, as a thin box you drag up and down. */
   hitBox() {
     const r = GameplayScreen.renderer, cv = r && r.canvas;
-    if (this.section !== 'stage' || !r || !cv || !cv.isConnected || !r.H || r.fnf) { if (this._hitEl) { this._hitEl.remove(); this._hitEl = null; } return; }
+    const d = this.sel === 'receptorpos' ? this.stageDef('receptorpos') : this.HIT;
+    if (this.section !== 'stage' || !r || !cv || !cv.isConnected || !r.H || (r.fnf && d === this.HIT)) { if (this._hitEl) { this._hitEl.remove(); this._hitEl = null; } return; }
     const cr = cv.getBoundingClientRect();
     if (!cr.height) return;
-    const k = cr.height / r.H, yPx = (r.up ? r.H - r.hitY : r.hitY) * k;
+    const k = cr.height / r.H, lineY = d === this.HIT ? r.hitY : r._receptorY(), yPx = (r.up ? r.H - lineY : lineY) * k;
     const x0 = cr.left + ((r.stageX - (r.cropX || 0)) * cr.width / cv.width), w = r.stageW * cr.width / cv.width;
     if (!this._hitEl) {
       const box = this._hitEl = h('div.se-box.se-hitline', h('span.se-label', this.HIT.name));
       box.addEventListener('pointerdown', e => {
         if (e.button) return;
         e.preventDefault(); e.stopPropagation();
-        this.select(this.HIT.id);
+        const def = this.sel === 'receptorpos' ? this.stageDef('receptorpos') : this.HIT;
+        this.select(def.id);
         box.setPointerCapture(e.pointerId);
         const rr = GameplayScreen.renderer, rect = rr.canvas.getBoundingClientRect(), unit = rr.s * rect.height / rr.H; // (screen px per skin unit)
-        const before = this.snapshot(), v0 = this.hitOffset(), y0 = e.clientY;
+        const before = this.snapshot(), v0 = this.stageVal(def), y0 = e.clientY;
         let v = v0;
-        const move = ev => { v = this.previewHit(v0 + (ev.clientY - y0) / unit * (rr.up ? -1 : 1)); this._dragging = true; this.frame(); };
+        const move = ev => { v = this.preview(def, v0 + (ev.clientY - y0) / unit * (rr.up ? -1 : 1)); this._dragging = true; this.frame(); };
         const up = () => {
           this._dragging = false;
           box.removeEventListener('pointermove', move); box.removeEventListener('pointerup', up); box.removeEventListener('pointercancel', up);
-          if (v !== v0) this.setHit(v, before); else this.paintSettings();
+          if (v !== v0) this.setStage(def, v, before); else this.paintSettings();
         };
         box.addEventListener('pointermove', move); box.addEventListener('pointerup', up); box.addEventListener('pointercancel', up);
       });
       this.boxesEl.append(this._hitEl);
     }
-    this._hitEl.classList.toggle('on', this.sel === this.HIT.id);
+    this._hitEl.classList.toggle('on', this.sel === d.id);
+    const label = this._hitEl.querySelector('.se-label'); if (label.textContent !== d.name) label.textContent = d.name;
     const st = `left:${x0.toFixed(1)}px;top:${(cr.top + yPx - 7).toFixed(1)}px;width:${w.toFixed(1)}px;height:14px`;
     if (this._hitEl._st !== st) { this._hitEl._st = st; this._hitEl.style.cssText = st; }
   },
@@ -32133,6 +32144,9 @@ const SkinsScreen = {
  *  (osu!lazer shows its changelog after an update); new players start with everything marked as seen. */
 // What's new: only what a player will notice, in a few words each (no behind-the-scenes changes)
 const CHANGELOG = [
+  { id: '2026.11.26', title: 'Independent receptor position', sections: [
+    { title: 'Skin editor', items: ['Move receptor artwork independently of hit position, including imported skins. Drag the Receptor position line or use its slider; changes are saved separately for each skin and key count without changing judgment timing.'] }
+  ] },
   { id: '2026.11.23', title: 'Direct game download', sections: [
     { title: 'Downloads', items: ['Open /download on the game website to immediately download the latest standalone HTML game, with its bundled skins, pictures and fonts.'] }
   ] },
@@ -41900,7 +41914,7 @@ const SpectatorChat = {
 const BUNDLED_KORI_VERSION = 2;
 /** This page's build (build.mjs puts it in, and the same one in public/sw.js): how an update is told from the page you
  *  already have. */
-const APP_BUILD = '5d7c87bb2cf8';
+const APP_BUILD = '8d85931b942c';
 
 const App = {
   lastReport: null,

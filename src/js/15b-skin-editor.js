@@ -335,7 +335,9 @@ const SkinEditor = {
   // ── the stage: the receptors' hit position and opacity
   STAGE: [
     { id: 'hitpos', key: 'gameplay.hitPositionOffset', name: 'Hit position', icon: 'keyboard', min: -120, max: 60, unit: '', redraw: true,
-      note: 'Where the notes are judged — the receptors. Drag the line on the stage, or slide it here: up is negative, down is positive.' },
+      note: 'Where notes reach the judgment line. Drag the line on the stage, or slide it here: up is negative, down is positive.' },
+    { id: 'receptorpos', key: 'skin.receptorOffset', name: 'Receptor position', icon: 'keyboard', min: -120, max: 120, unit: '', redraw: true,
+      note: 'Moves the receptor artwork independently of the hit position. Works with imported skins. Negative moves up, positive moves down; judgment timing stays the same.' },
     // (a percentage, 100 as the skin draws them: up the arrow keys for more)
     { id: 'keyalpha', key: 'skin.receptorAlpha', name: 'Receptor opacity', label: 'Opacity', icon: 'eye', min: 0, max: 100, unit: '%', def: 100, redraw: true, upMore: true, pct: true,
       note: 'How see-through the receptors (the keys at the bottom of each column) are — 0% hides them. Any skin.' },
@@ -565,32 +567,35 @@ const SkinEditor = {
   /** The judgement line on the stage, as a thin box you drag up and down. */
   hitBox() {
     const r = GameplayScreen.renderer, cv = r && r.canvas;
-    if (this.section !== 'stage' || !r || !cv || !cv.isConnected || !r.H || r.fnf) { if (this._hitEl) { this._hitEl.remove(); this._hitEl = null; } return; }
+    const d = this.sel === 'receptorpos' ? this.stageDef('receptorpos') : this.HIT;
+    if (this.section !== 'stage' || !r || !cv || !cv.isConnected || !r.H || (r.fnf && d === this.HIT)) { if (this._hitEl) { this._hitEl.remove(); this._hitEl = null; } return; }
     const cr = cv.getBoundingClientRect();
     if (!cr.height) return;
-    const k = cr.height / r.H, yPx = (r.up ? r.H - r.hitY : r.hitY) * k;
+    const k = cr.height / r.H, lineY = d === this.HIT ? r.hitY : r._receptorY(), yPx = (r.up ? r.H - lineY : lineY) * k;
     const x0 = cr.left + ((r.stageX - (r.cropX || 0)) * cr.width / cv.width), w = r.stageW * cr.width / cv.width;
     if (!this._hitEl) {
       const box = this._hitEl = h('div.se-box.se-hitline', h('span.se-label', this.HIT.name));
       box.addEventListener('pointerdown', e => {
         if (e.button) return;
         e.preventDefault(); e.stopPropagation();
-        this.select(this.HIT.id);
+        const def = this.sel === 'receptorpos' ? this.stageDef('receptorpos') : this.HIT;
+        this.select(def.id);
         box.setPointerCapture(e.pointerId);
         const rr = GameplayScreen.renderer, rect = rr.canvas.getBoundingClientRect(), unit = rr.s * rect.height / rr.H; // (screen px per skin unit)
-        const before = this.snapshot(), v0 = this.hitOffset(), y0 = e.clientY;
+        const before = this.snapshot(), v0 = this.stageVal(def), y0 = e.clientY;
         let v = v0;
-        const move = ev => { v = this.previewHit(v0 + (ev.clientY - y0) / unit * (rr.up ? -1 : 1)); this._dragging = true; this.frame(); };
+        const move = ev => { v = this.preview(def, v0 + (ev.clientY - y0) / unit * (rr.up ? -1 : 1)); this._dragging = true; this.frame(); };
         const up = () => {
           this._dragging = false;
           box.removeEventListener('pointermove', move); box.removeEventListener('pointerup', up); box.removeEventListener('pointercancel', up);
-          if (v !== v0) this.setHit(v, before); else this.paintSettings();
+          if (v !== v0) this.setStage(def, v, before); else this.paintSettings();
         };
         box.addEventListener('pointermove', move); box.addEventListener('pointerup', up); box.addEventListener('pointercancel', up);
       });
       this.boxesEl.append(this._hitEl);
     }
-    this._hitEl.classList.toggle('on', this.sel === this.HIT.id);
+    this._hitEl.classList.toggle('on', this.sel === d.id);
+    const label = this._hitEl.querySelector('.se-label'); if (label.textContent !== d.name) label.textContent = d.name;
     const st = `left:${x0.toFixed(1)}px;top:${(cr.top + yPx - 7).toFixed(1)}px;width:${w.toFixed(1)}px;height:14px`;
     if (this._hitEl._st !== st) { this._hitEl._st = st; this._hitEl.style.cssText = st; }
   },

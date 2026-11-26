@@ -193,6 +193,7 @@ const SETTINGS_SCHEMA = [
   { x: 1, s: 'Skin', k: 'wom.stageOpacity', d: 0.5 },
   { x: 1, s: 'Skin', k: 'wom.stageSidesOpacity', d: 1 },
   { x: 1, s: 'Skin', k: 'wom.receptorOpacity', d: 1 },
+  { x: 1, s: 'Skin', k: 'skin.receptorOffset', l: 'Receptor position', t: 'range', d: 0, min: -120, max: 120, step: 1 },
   { x: 1, s: 'Skin', k: 'skin.receptorAlpha', d: 100 }, // (the skin editor's "Receptor opacity", %: any skin's keys)
   { x: 1, s: 'Skin', k: 'wom.receptorLighting', d: true },
   { x: 1, s: 'Skin', k: 'wom.hudY', d: 0.66 },
@@ -237,7 +238,7 @@ const Settings = {
   schema: new Map(SETTINGS_SCHEMA.map(s => [s.k, s])),
   EMPTY_GUI: Object.freeze({}),
   // Editor sizing, spacing, stage placement and HUD appearance belong to the same skin/key-count layout.
-  GUI_KEYS: new Set(['hud.layout', 'gameplay.hitPositionOffset', 'skin.receptorAlpha', 'skin.scale',
+  GUI_KEYS: new Set(['hud.layout', 'gameplay.hitPositionOffset', 'skin.receptorOffset', 'skin.receptorAlpha', 'skin.scale',
     'gameplay.laneWidth', 'gameplay.laneSpacing', 'gameplay.stagePosition', 'gameplay.stageOffset', 'gameplay.stageOpacity', 'gameplay.noteBorderWidth', 'gameplay.noteBorderColor',
     'wom.noteScale', 'wom.hitPositionOffset', 'wom.laneWidthAdjustment', 'wom.laneSpacing', 'wom.stagePosition', 'wom.stageOpacity', 'wom.stageSidesOpacity', 'wom.receptorOpacity', 'wom.hudY',
     ...SETTINGS_SCHEMA.filter(s => s.editor === 'hud').map(s => s.k)]),
