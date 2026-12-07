@@ -3520,9 +3520,9 @@ body.f-settings #app #toolbar { z-index: 61; }
 /* (the Practice and "Choose the match beatmap" tags sat under the logo: they end where it starts) */
 .ss-footer > .tag { margin-right: 170px; }
 .ss-footer .ss-cookie:hover, .ss-footer .ss-cookie:active { transform: translate(50%, 50%); }
-.ss-logo { position: absolute; left: 50%; top: 50%; width: 512px; height: 512px; margin: -256px 0 0 -256px; scale: .4; transition: scale 500ms linear(0, .518, 1.097, 1.364, 1.296, 1.081, .912, .87, .924, 1, 1.043, 1.041, 1.016, .992, .984, .989, .998, 1.005, 1.006, 1.003, .999, .998, .998, 1, 1); pointer-events: none; }
-.ss-cookie:hover .ss-logo { scale: .44; }
-.ss-cookie:active .ss-logo { scale: .36; transition: scale 1000ms cubic-bezier(.5, 1, .89, 1); }
+.ss-logo { position: absolute; left: 50%; top: 50%; width: 512px; height: 512px; margin: -256px 0 0 -256px; transform: scale(.4); transition: transform 500ms var(--el-out); pointer-events: none; }
+.ss-cookie:hover .ss-logo { transform: scale(.44); }
+.ss-cookie:active .ss-logo { transform: scale(.36); transition: transform 1000ms cubic-bezier(.5, 1, .89, 1); }
 .ss-logo .lz-home-disc { inset: 3%; }
 /* main menu: Neru stands in front of the button bar */
 .home .neru { z-index: 5; }
@@ -9609,9 +9609,9 @@ body.f-settings #app #toolbar { z-index: 61; }
 /* (the Practice and "Choose the match beatmap" tags sat under the logo: they end where it starts) */
 .ss-footer > .tag { margin-right: 170px; }
 .ss-footer .ss-cookie:hover, .ss-footer .ss-cookie:active { transform: translate(50%, 50%); }
-.ss-logo { position: absolute; left: 50%; top: 50%; width: 512px; height: 512px; margin: -256px 0 0 -256px; scale: .4; transition: scale 500ms linear(0, .518, 1.097, 1.364, 1.296, 1.081, .912, .87, .924, 1, 1.043, 1.041, 1.016, .992, .984, .989, .998, 1.005, 1.006, 1.003, .999, .998, .998, 1, 1); pointer-events: none; }
-.ss-cookie:hover .ss-logo { scale: .44; }
-.ss-cookie:active .ss-logo { scale: .36; transition: scale 1000ms cubic-bezier(.5, 1, .89, 1); }
+.ss-logo { position: absolute; left: 50%; top: 50%; width: 512px; height: 512px; margin: -256px 0 0 -256px; transform: scale(.4); transition: transform 500ms var(--el-out); pointer-events: none; }
+.ss-cookie:hover .ss-logo { transform: scale(.44); }
+.ss-cookie:active .ss-logo { transform: scale(.36); transition: transform 1000ms cubic-bezier(.5, 1, .89, 1); }
 .ss-logo .lz-home-disc { inset: 3%; }
 /* main menu: Neru stands in front of the button bar */
 .home .neru { z-index: 5; }
@@ -26022,7 +26022,11 @@ const SongSelect = {
         last = key;
         this.panelPulse(beat, tp);
         this.logoBeat.getAnimations().forEach(a => a.cancel());
-        this.logoBeat.animate([{ scale: 1, easing: 'cubic-bezier(.5, 1, .89, 1)' }, { scale: 0.98, offset: 60 / (60 + L * 2), easing: 'cubic-bezier(.22, 1, .36, 1)' }, { scale: 1 }], { duration: 60 + L * 2 });
+        this.logoBeat.animate([
+          { transform: 'scale(1)', easing: 'cubic-bezier(.5, 1, .89, 1)' },
+          { transform: 'scale(.98)', offset: 60 / (60 + L * 2), easing: 'cubic-bezier(.22, 1, .36, 1)' },
+          { transform: 'scale(1)' },
+        ], { duration: 60 + L * 2 });
       }
       // (looked in on again as the next beat — or timing point — comes round, not every frame: a frame asked for each
       // time, for nothing, had the whole page work out its styles and layers again sixty times a second)
@@ -32245,6 +32249,9 @@ const SkinsScreen = {
  *  (osu!lazer shows its changelog after an update); new players start with everything marked as seen. */
 // What's new: only what a player will notice, in a few words each (no behind-the-scenes changes)
 const CHANGELOG = [
+  { id: '2026.12.07d', title: 'Song select logo fix', sections: [
+    { title: 'Song select', items: ['The Play logo stays at its intended size in the bottom-right corner in older browsers.'] }
+  ] },
   { id: '2026.12.07c', title: 'Menu animation compatibility', sections: [
     { title: 'Menus', items: ['Fixed an error that appeared when clicking menu buttons in older browsers.'] }
   ] },
@@ -42024,7 +42031,7 @@ const SpectatorChat = {
 const BUNDLED_KORI_VERSION = 2;
 /** This page's build (build.mjs puts it in, and the same one in public/sw.js): how an update is told from the page you
  *  already have. */
-const APP_BUILD = '5494357ae02b';
+const APP_BUILD = '5b1f1cc31a3d';
 
 const App = {
   lastReport: null,

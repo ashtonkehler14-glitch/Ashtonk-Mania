@@ -256,7 +256,11 @@ const SongSelect = {
         last = key;
         this.panelPulse(beat, tp);
         this.logoBeat.getAnimations().forEach(a => a.cancel());
-        this.logoBeat.animate([{ scale: 1, easing: 'cubic-bezier(.5, 1, .89, 1)' }, { scale: 0.98, offset: 60 / (60 + L * 2), easing: 'cubic-bezier(.22, 1, .36, 1)' }, { scale: 1 }], { duration: 60 + L * 2 });
+        this.logoBeat.animate([
+          { transform: 'scale(1)', easing: 'cubic-bezier(.5, 1, .89, 1)' },
+          { transform: 'scale(.98)', offset: 60 / (60 + L * 2), easing: 'cubic-bezier(.22, 1, .36, 1)' },
+          { transform: 'scale(1)' },
+        ], { duration: 60 + L * 2 });
       }
       // (looked in on again as the next beat — or timing point — comes round, not every frame: a frame asked for each
       // time, for nothing, had the whole page work out its styles and layers again sixty times a second)

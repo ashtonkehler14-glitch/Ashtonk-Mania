@@ -913,6 +913,9 @@ const SkinsScreen = {
  *  (osu!lazer shows its changelog after an update); new players start with everything marked as seen. */
 // What's new: only what a player will notice, in a few words each (no behind-the-scenes changes)
 const CHANGELOG = [
+  { id: '2026.12.07d', title: 'Song select logo fix', sections: [
+    { title: 'Song select', items: ['The Play logo stays at its intended size in the bottom-right corner in older browsers.'] }
+  ] },
   { id: '2026.12.07c', title: 'Menu animation compatibility', sections: [
     { title: 'Menus', items: ['Fixed an error that appeared when clicking menu buttons in older browsers.'] }
   ] },
