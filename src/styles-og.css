@@ -5720,6 +5720,16 @@ button.chat-avatar:disabled { cursor: default; }
 .spm-stage { margin-bottom: 244px; }
 }
 .bso-fav.bso-like[aria-pressed="true"] { background: rgb(155, 48, 107); color: rgb(255, 255, 255); }
+.pf-score-wrap { display: flex; align-items: stretch; gap: 6px; min-width: 0px; }
+.pf-score-wrap > .pf-score { flex: 1 1 0%; min-width: 0px; width: 0px; }
+.pf-pin { flex: 0 0 auto; width: 38px; border: 0px; border-radius: 8px; background: var(--ob4); color: var(--oc2); display: grid; place-items: center; }
+.pf-pin:hover, .pf-pin[aria-pressed="true"] { background: var(--ob3); color: var(--ohl,var(--accent)); }
+.pf-pin .i { width: 17px; height: 17px; }
+.pf-pin:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+@media (max-width: 600px) {
+.pf-score-wrap { gap: 3px; }
+.pf-pin { width: 30px; }
+}
 /* Current message rows include an avatar and a header; the historical three-column
    timestamp/name/text layout cannot place those nodes correctly. Keep OG's skin
    while using the current row geometry, including grouped and local messages. */

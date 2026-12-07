@@ -1,8 +1,9 @@
 // Loads the browser-global source files into a Node vm context for logic tests.
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
+import { PinnedScoreData } from '../shared/profile-pins.js';
 export function load(files) {
-  const ctx = { console, TextDecoder, TextEncoder, crypto: globalThis.crypto, structuredClone, performance, setTimeout, clearTimeout, Blob, Response, DecompressionStream };
+  const ctx = { PinnedScoreData, console, TextDecoder, TextEncoder, crypto: globalThis.crypto, structuredClone, performance, setTimeout, clearTimeout, Blob, Response, DecompressionStream };
   ctx.globalThis = ctx;
   vm.createContext(ctx);
   const src = files.map(f => readFileSync(new URL('../src/js/' + f, import.meta.url), 'utf8')).join('\n');

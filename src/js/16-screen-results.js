@@ -436,6 +436,8 @@ const ResultsScreen = {
     // lazer's results footer: #333, 50px, the buttons centred — watch replay and retry (300 × 30, green), then the
     // small ones (75 × 30)
     bar.append(backButton(() => this.onBack()));
+    const ownScore = ScoreManager.scores.find(x=>PinnedScoreData.key(x)===PinnedScoreData.key(s));
+    if (ownScore && !p.spectated && !s.online && ProfilePins.canPin(ownScore)) bar.append(ProfilePins.button(ownScore,'res-ab'));
     if (replay || s.replayId || s.online) bar.append(watch);
     // (after a multiplayer song: back to the room instead of retrying, as lazer's multiplayer results)
     if (p.mp) bar.append(h('button.res-ab.wide.green.labelled', { onclick: () => { UISounds.click(); this.onBack(); }, title: 'back to the room', 'aria-label': 'Back to the room' }, icon('multi'), h('span.res-abl', 'Back to the room')));

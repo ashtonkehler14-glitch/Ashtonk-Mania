@@ -487,7 +487,7 @@ const ProfileScreen = {
       ...(() => { const m = BeatmapManager.mapByHash(s.mapHash), st = m && BeatmapManager.setById.get(m.setId); return { onlineId: m && m.onlineId > 0 ? m.onlineId : s.onlineId > 0 ? s.onlineId : undefined, onlineSetId: st && st.onlineId > 0 ? st.onlineId : s.onlineSetId > 0 ? s.onlineSetId : undefined }; })() });
     const g = st.grades || {}, best = ScoreManager.bestPpPerMap();
     return {
-      appearance: ProfileAppearance.clean(p.appearance), name: p.name, created: p.created, plays: st.plays, playtime: st.playtime, passed: st.passed, avgAcc: st.avgAcc, notes: st.notes, highestCombo: st.highestCombo,
+      pins:ProfilePins.state(), appearance: ProfileAppearance.clean(p.appearance), name: p.name, created: p.created, plays: st.plays, playtime: st.playtime, passed: st.passed, avgAcc: st.avgAcc, notes: st.notes, highestCombo: st.highestCombo,
       rankedScore: [...bestPerMap.values()].filter(s => ScoreManager.isRanked(s)).reduce((a, s) => a + (s.score || 0), 0), pp: ScoreManager.totalPp().total,
       grades: { XH: g.XH || 0, SS: g.SS || 0, SH: g.SH || 0, S: g.S || 0, A: g.A || 0 },
       level: xp.level, xpInto: xp.into, xpNeed: xp.need, xpProgress: xp.progress,
@@ -598,7 +598,7 @@ const ProfileScreen = {
     const sub = (title, count, ...kids) => h('div.pf-subsec', h('h3', title, count ? h('span.pf-count', typeof count === 'number' ? fmtInt(count) : count) : null), ...kids);
     // (a pass of yours on a beatmap that isn't ranked on osu! gives no pp: a dash, not a "0pp" that reads as a bad play)
     const noPp = x => x._s && x._s.passed && !ScoreManager.isRanked(x._s);
-    const row = (x, i, weighted) => this.scoreRow(x._s || { ...x, remote: true }, !weighted && noPp(x) ? false : x.pp == null ? null : fmtInt(x.pp), weighted ? `weighted ${Math.round(Math.pow(0.95, i) * 100)}%` : null, weighted ? fmtInt(x.pp * Math.pow(0.95, i)) : null);
+    const row = (x, i, weighted) => this.scoreRow(x._s || { ...x, remote: true, ranked:weighted ? true : x.ranked }, !weighted && noPp(x) ? false : x.pp == null ? null : fmtInt(x.pp), weighted ? `weighted ${Math.round(Math.pow(0.95, i) * 100)}%` : null, weighted ? fmtInt(x.pp * Math.pow(0.95, i)) : null);
     // lazer's ProfileShowMoreButton: a list starts with 5 and grows by 10 with each "show more"
     const more = (items, mk, first = 5) => {
       const box = h('div.pf-scores');
@@ -629,7 +629,12 @@ const ProfileScreen = {
     const rec = () => section('recent', 'Recent',
       recent.length ? sub('Recent plays', recent.length, more(recent, (x, i) => row(x, i, false))) : null);
     // kept simple: your best plays, what you played lately and your medals
-    const sections = [ranks(), rec(), medals()].filter(Boolean);
+    const pins = PinnedScoreData.clean(d.pins).scores;
+    const pinnedScores = pins.length ? section('pinned', 'Pinned scores', more(pins, x => {
+      const local = own && ScoreManager.scores.find(s=>PinnedScoreData.key(s)===PinnedScoreData.key(x));
+      return this.scoreRow(local || {...x,remote:true}, x.ranked ? fmtInt(x.pp) : false);
+    })) : null;
+    const sections = [pinnedScores, ranks(), rec(), medals()].filter(Boolean);
     let pinned = null; // (a clicked tab stays lit until you scroll yourself, even if its section can't reach the top)
     const tabs = h('div.pf-tabs', ...secs.map(([id, title, el]) => h('button.ov-tab', { onclick: () => { UISounds.click(); pinned = id; el.scrollIntoView({ behavior: 'smooth', block: 'start' }); const sc = el.closest('.screen-body'); if (sc) settleOn(sc, () => el.scrollIntoView({ block: 'start' })); [...tabs.children].forEach((b, i) => b.classList.toggle('on', secs[i][0] === id)); } }, title.toLowerCase())));
     // The level sits at the cover’s bottom right, beside the name.
@@ -666,7 +671,7 @@ const ProfileScreen = {
   /** lazer's DrawableProfileScore: rank pill, title / artist, difficulty and date, mods, accuracy, and the pp in a
    *  sheared block on the right (with the weighting for best performance). */
   scoreRow(s, pp, weight = null, weighted = null, note = null) {
-    return h(`button.pf-score${s.remote ? '.remote' : ''}`, { onclick: () => {
+    const card = h(`button.pf-score${s.remote ? '.remote' : ''}`, { onclick: () => {
       UISounds.click();
       // (back from the score comes back here — this profile, scrolled where it was — not to song select)
       const back = { name: 'profile', params: this.backParams() };
@@ -681,6 +686,8 @@ const ProfileScreen = {
       weight ? h('div.pf-weight', h('b', `${weighted}pp`), h('span', weight)) : note ? h('div.pf-weight.pf-why', h('span', note)) : null,
       pp === false ? h('div.pf-ppblock.nopp', { title: 'No pp: the beatmap isn\'t ranked on osu!' }, h('span', '–'))
         : h(`div.pf-ppblock${pp == null ? '.failed' : ''}`, pp == null ? h('span', 'failed') : h('span', pp, h('small', 'pp'))));
+    if (this.remote || !ProfilePins.canPin(s)) return card;
+    return h('div.pf-score-wrap', card, ProfilePins.button(s));
   },
 };
 
@@ -906,6 +913,9 @@ const SkinsScreen = {
  *  (osu!lazer shows its changelog after an update); new players start with everything marked as seen. */
 // What's new: only what a player will notice, in a few words each (no behind-the-scenes changes)
 const CHANGELOG = [
+  { id: '2026.12.07', title: 'Pin your favorite scores', sections: [
+    { title: 'Profiles', items: ['Pin up to five of your scores above your profile’s regular lists. Use the pin button beside a score; pins are visible to other players and sync across your devices.'] }
+  ] },
   { id: '2026.11.26', title: 'Independent receptor position', sections: [
     { title: 'Skin editor', items: ['Move receptor artwork independently of hit position, including imported skins. Drag the Receptor position line or use its slider; changes are saved separately for each skin and key count without changing judgment timing.'] }
   ] },

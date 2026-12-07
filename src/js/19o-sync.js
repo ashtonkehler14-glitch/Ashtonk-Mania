@@ -54,7 +54,7 @@ const Sync = {
       Bus.on(ev, () => { this.touch(part); this.later(); });
     // Profile edits go up immediately, including the complete appearance and uploaded banner.
     // Score/stat saves leave these unchanged and do not upload the profile again.
-    const prof = () => { const p = ProfileManager.profile || {}; return `${p.name}|${p.avatar}|${p.avatarSig || ''}|${JSON.stringify(p.appearance || {})}`; };
+    const prof = () => { const p = ProfileManager.profile || {}; return `${p.name}|${p.avatar}|${p.avatarSig || ''}|${JSON.stringify(p.appearance || {})}|${JSON.stringify(p.pins || {})}`; };
     this._prof = prof();
     Bus.on('profile:changed', () => { const s = prof(); if (s === this._prof) return; this._prof = s; this.touch('profile'); this.later(0); });
     Bus.on('account:changed', () => { this.tidy(); this.later(); });
@@ -119,7 +119,7 @@ const Sync = {
     return out;
   },
   /** Your name and picture: a preset's id, or a copy of the one you uploaded (made just before it's sent). */
-  profileOut() { const p = ProfileManager.profile; return { appearance: ProfileAppearance.clean(p.appearance), name: p.name, avatar: p.avatar === 'custom' ? this._avatarData || ProfileManager.sharedAvatar || '' : p.avatar || 'default' }; },
+  profileOut() { const p = ProfileManager.profile; return { pins:PinnedScoreData.clean(p.pins), appearance: ProfileAppearance.clean(p.appearance), name: p.name, avatar: p.avatar === 'custom' ? this._avatarData || ProfileManager.sharedAvatar || '' : p.avatar || 'default' }; },
   /** The beatmap sets installed here that can be downloaded again (by their osu! id): your other devices list them. */
   setsOut() {
     const out = [];

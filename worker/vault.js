@@ -1,3 +1,4 @@
+import { PinnedScoreData } from '../shared/profile-pins.js';
 // Each player's settings, skin and scores, kept for the devices that play as them through their code: one Durable
 // Object a player (PlayerVault, idFromName(pid)). Typing your code on another device brings them there. Only reached
 // through handleAccount (multiplayer.js), once the Matchmaker has checked the device's key — never straight from outside.
@@ -22,6 +23,7 @@ export function mergeSettings(base, o) {
   if (m0 && typeof m0 === 'object' && m1 && typeof m1 === 'object') values['medals.unlocked'] = { ...m0, ...m1 };
   const out = { ...base, v: 2, values };
   for (const k of ['skin', 'collections', 'favorites', 'profile', 'offsets', 'sets']) if (k in o) out[k] = o[k];
+  if (o.profile && (base.profile?.pins || o.profile.pins)) out.profile = {...o.profile, pins:PinnedScoreData.latest(base.profile?.pins,o.profile.pins)};
   delete out.full;
   return out;
 }
@@ -46,6 +48,14 @@ export class PlayerVault {
         if (!base || typeof base !== 'object' || !base.values || typeof base.values !== 'object') return json({ error: 'Nothing is kept yet: send everything.', full: true }, 409);
         text = JSON.stringify(mergeSettings(base, o));
         if (text.length > SETTINGS_MAX) return json({ error: 'Your settings are too big to keep.' }, 413);
+      }
+      if (o.full || o.v < 2) {
+        const old = await st.get('settings');
+        let previous; try { previous = old && JSON.parse(old.text); } catch {}
+        if (o.profile && (previous?.profile?.pins || o.profile.pins)) {
+          o.profile = {...o.profile, pins:PinnedScoreData.latest(previous?.profile?.pins,o.profile.pins)};
+          text = JSON.stringify(o);
+        }
       }
       // (each change numbered: a device asking again later knows whether there's anything new since)
       const rev = ((await st.get('rev')) || 0) + 1;

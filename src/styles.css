@@ -6041,3 +6041,12 @@ body.se-open .gp-chat .gp-chat-in { pointer-events: none; }
 .explorer .ex-cardshade { background: linear-gradient(90deg,#211b2bf5 10%,#211b2bd9 48%,#211b2b80); }
 .hud-mp-row[hidden] { display: none !important; }
 .hud-lb .hud-mp-row { animation: none; }
+
+/* Keep score navigation and pinning as separate keyboard-accessible buttons. */
+.pf-score-wrap { display:flex; align-items:stretch; gap:6px; min-width:0; }
+.pf-score-wrap > .pf-score { flex:1; min-width:0; width:0; }
+.pf-pin { flex:none; width:38px; border:0; border-radius:8px; background:var(--ob4); color:var(--oc2); display:grid; place-items:center; }
+.pf-pin:hover, .pf-pin[aria-pressed="true"] { background:var(--ob3); color:var(--ohl,var(--accent)); }
+.pf-pin .i { width:17px; height:17px; }
+.pf-pin:focus-visible { outline:2px solid var(--accent); outline-offset:-2px; }
+@media (max-width:600px) { .pf-score-wrap { gap:3px; } .pf-pin { width:30px; } }

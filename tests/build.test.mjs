@@ -8,6 +8,7 @@ const read = p => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
 
 test('index.html is built from the current sources, and public/ has the same page', () => {
   const page = read('index.html'), id = (/const APP_BUILD = '([0-9a-f]+)';/.exec(page) || [])[1], poses = (/ POSES: (\[[^\]\n]*\]),/.exec(page) || [])[1];
+  assert.ok(page.includes(read('shared/profile-pins.js').replace('export const ', 'const ')), 'Shared pin data changed: rebuild the client');
   assert.equal(read('public/index.html'), page, 'public/index.html differs from index.html: run node build.mjs');
   for (const f of readdirSync(new URL('../src/js/', import.meta.url)).filter(f => f.endsWith('.js'))) {
     const src = read('src/js/' + f).replace("const APP_BUILD = '__BUILD__';", () => `const APP_BUILD = '${id}';`).replace('POSES: [/*__NERU_POSES__*/]', () => `POSES: ${poses}`);

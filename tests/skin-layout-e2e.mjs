@@ -24,7 +24,7 @@ try {
   const identity = await page.evaluate(() => {
     const go = Screens.go, back = ProfileScreen.backParams, remote = ProfileScreen.remote; let sent;
     Screens.go = (name, params) => { sent = params.score; }; ProfileScreen.backParams = () => ({}); ProfileScreen.remote = null;
-    ProfileScreen.scoreRow({ remote: true, grade: 'S', score: 987654, pp: 123, title: 'Test', artist: 'Artist', version: 'Hard', mods: [], date: Date.now() }, 123).click();
+    const scoreRow=ProfileScreen.scoreRow({ remote: true, grade: 'S', score: 987654, pp: 123, title: 'Test', artist: 'Artist', version: 'Hard', mods: [], date: Date.now() }, 123); (scoreRow.querySelector('.pf-score') || scoreRow).click();
     Screens.go = go; ProfileScreen.backParams = back; ProfileScreen.remote = remote;
     return { player: sent.player, id: sent.id, expected: Presence.pid() };
   });

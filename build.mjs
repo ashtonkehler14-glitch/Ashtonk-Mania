@@ -15,7 +15,8 @@ const jsDir = join(root, 'src/js');
 const WORKER_FILES = ['00-util.js', '03-beatmap-parser.js', '03b-mania-convert.js', '08-mods.js', '09a-osu-math.js'];
 const workerSrc = '"use strict";\n' + WORKER_FILES.map(f => readFileSync(join(jsDir, f), 'utf8')).join('\n') + '\n' + readFileSync(join(root, 'src/import-worker.js'), 'utf8');
 if (/<\/script|<!--/i.test(workerSrc)) throw new Error('the install worker\'s code has text that would end the page\'s script early');
-const js = `const IMPORT_WORKER_SRC = ${JSON.stringify(workerSrc)};\n` + readdirSync(jsDir).filter(f => f.endsWith('.js')).sort()
+const pinsSource = readFileSync(join(root, 'shared/profile-pins.js'), 'utf8').replace('export const ', 'const ');
+const js = pinsSource + '\n' + `const IMPORT_WORKER_SRC = ${JSON.stringify(workerSrc)};\n` + readdirSync(jsDir).filter(f => f.endsWith('.js')).sort()
   .map(f => `/* ===== ${f} ===== */\n` + readFileSync(join(jsDir, f), 'utf8')).join('\n');
 // Neru's other poses (public/neru-<name>.png): listed in the page, so the game knows which there are
 const neruPoses = readdirSync(join(root, 'public')).map(f => /^neru-([a-z]+)\.png$/.exec(f)).filter(Boolean).map(m => m[1]).sort();

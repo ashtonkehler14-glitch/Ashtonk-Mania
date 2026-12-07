@@ -1,3 +1,4 @@
+import { PinnedScoreData } from '../shared/profile-pins.js';
 // Online multiplayer for Ashtonk!mania: rooms of up to 8 (Head to Head or Team Versus) and osu!lazer-style Quick Play.
 //  - MatchRoom (Durable Object, one per room code) relays a tiny JSON protocol over WebSockets.
 //  - Matchmaker (Durable Object, single instance) pairs players for "Quick match".
@@ -1856,6 +1857,7 @@ export class PresenceLogic {
     if (!prev || typeof prev !== 'object') return next;
     if (!next || typeof next !== 'object') return prev;
     const out = { ...prev, ...next };
+    if (prev.pins || next.pins) out.pins = PinnedScoreData.latest(prev.pins,next.pins);
     for (const k of ['plays', 'playtime', 'passed', 'notes', 'highestCombo', 'rankedPlays', 'rankedScore', 'pp']) out[k] = Math.max(+prev[k] || 0, +next[k] || 0);
     if ((+prev.plays || 0) > (+next.plays || 0)) out.avgAcc = prev.avgAcc;
     const lv = x => (+x.level || 0) * 1e12 + (+x.xpInto || 0);
@@ -2375,6 +2377,7 @@ export class PresenceLogic {
         if (json.length <= PresenceLogic.PROFILE_MAX && json !== this.profileJson.get(u.pid)) {
           // (an account's: what this device sent, put together with what its other devices did)
           const sent = JSON.parse(json);
+          if ('pins' in sent) sent.pins = PinnedScoreData.clean(sent.pins);
           if ('appearance' in sent) sent.appearance = cleanProfileAppearance(sent.appearance);
           for (const k of ['profileTags', 'tags', 'role', 'admin']) delete sent[k];
           const data = { ...(this.codeOf.has(u.pid) ? PresenceLogic.mergeProfile(this.profiles.get(u.pid), sent) : sent), name: u.name };
