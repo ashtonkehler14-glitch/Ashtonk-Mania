@@ -1,5 +1,10 @@
 /* UIManager: icons, toasts, dialogs, menus, background, toolbar and the ScreenManager. */
 
+/** Older browsers throw if a scripted animation uses an easing they cannot parse. */
+function supportedAnimationEasing(easing) {
+  return CSS.supports('animation-timing-function', easing) ? easing : 'cubic-bezier(.22, 1, .36, 1)';
+}
+
 // every slider's bar fills up to its handle as it's moved — one that forgot to say so stayed half full (Ranked Play's
 // star rating): its own code still sets it when the value's set from elsewhere
 document.addEventListener('input', e => {
@@ -440,7 +445,7 @@ const Toast = {
       } else if (x > 30 || vx > 0.3) close();
       else {
         const a = el.animate([{ translate: `${x}px ${y}px`, rotate: `${Math.min(0, x * 0.1)}deg` }, { translate: '0px 0px', rotate: '0deg' }],
-          { duration: 800, easing: getComputedStyle(document.documentElement).getPropertyValue('--el-out') || 'ease-out' });
+          { duration: 800, easing: supportedAnimationEasing(getComputedStyle(document.documentElement).getPropertyValue('--el-out').trim()) });
         a._spring = true;
         x = y = 0; el.style.translate = ''; el.style.rotate = '';
       }
@@ -1312,7 +1317,10 @@ const VolumeOverlay = {
 const LazerCursor = {
   TEX_W: 312, TEX_H: 442, BASE: 0.15,
   /** CSS linear() easings for osu!framework's elastic curves. */
-  ease(fn) { const pts = []; for (let i = 0; i <= 48; i++) pts.push(fn(i / 48).toFixed(4)); return `linear(${pts.join(', ')})`; },
+  ease(fn) {
+    const points = Array.from({ length: 49 }, (_, i) => fn(i / 48).toFixed(4));
+    return supportedAnimationEasing(`linear(${points.join(', ')})`);
+  },
   apply() {
     const on = !this.missing && Settings.get('ui.lazerCursor') !== false && matchMedia('(hover: hover)').matches;
     document.body.classList.toggle('lz-cursor', on); cssSheet('lz-cursor', on);

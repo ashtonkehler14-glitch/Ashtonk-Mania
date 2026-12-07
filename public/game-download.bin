@@ -59,6 +59,9 @@ window.__bip = null; addEventListener('beforeinstallprompt', function (e) { e.pr
   --toolbar-h: 40px;
   font-size: calc(16px * var(--ui-scale));
 }
+@supports not (animation-timing-function: linear(0, 1)) {
+  :root { --el-out: cubic-bezier(.22, 1, .36, 1); }
+}
 /* Accent themes only change the highlight colour; the osu!lazer layout and greys stay the same. */
 :root[data-theme="neru"] { --accent: #ffcf3a; --accent-2: #e6a800; --accent-3: #fff1b8; --accent-rgb: 255, 207, 58; }
 :root[data-theme="teto"] { --accent: #ff4d6a; --accent-2: #d0213d; --accent-3: #ffc7d0; --accent-rgb: 255, 77, 106; }
@@ -3395,7 +3398,7 @@ body.f-cl #toasts { opacity: 0; pointer-events: none; }
 /* ── main menu: osu!lazer's ButtonSystem and OsuLogo, in lazer's units (1 unit = 1px at UI scaling 100%).
    The stage is the whole screen; with the toolbar showing it sits 20px lower (lazer pushes screens down by the bar). */
 .lz-menu { --oq: cubic-bezier(.22, 1, .36, 1); --oexpo: cubic-bezier(.16, 1, .3, 1); --insine: cubic-bezier(.12, 0, .39, 0);
-  --el: linear(0, .518, 1.097, 1.364, 1.296, 1.081, .912, .87, .924, 1, 1.043, 1.041, 1.016, .992, .984, .989, .998, 1.005, 1.006, 1.003, .999, .998, .998, 1, 1); }
+  --el: var(--el-out); }
 .lz-stage { position: absolute; inset: 0; z-index: 3; pointer-events: none; transform: translateY(20px); transition: transform 500ms var(--oq); }
 .lz-menu[data-state="initial"] .lz-stage { transform: none; }
 /* the 100px band: Gray(50), squashed flat while the big logo waits; fades in 150ms after the logo starts to move */
@@ -6112,6 +6115,9 @@ body.se-open .gp-chat .gp-chat-in { pointer-events: none; }
   --ease-out: cubic-bezier(.16, 1, .3, 1);
   --toolbar-h: 40px;
   font-size: calc(16px * var(--ui-scale));
+}
+@supports not (animation-timing-function: linear(0, 1)) {
+  :root { --el-out: cubic-bezier(.22, 1, .36, 1); }
 }
 /* Accent themes only change the highlight colour; the osu!lazer layout and greys stay the same. */
 :root[data-theme="neru"] { --accent: #ffcf3a; --accent-2: #e6a800; --accent-3: #fff1b8; --accent-rgb: 255, 207, 58; }
@@ -9481,7 +9487,7 @@ body.f-cl #toasts { opacity: 0; pointer-events: none; }
 /* ── main menu: osu!lazer's ButtonSystem and OsuLogo, in lazer's units (1 unit = 1px at UI scaling 100%).
    The stage is the whole screen; with the toolbar showing it sits 20px lower (lazer pushes screens down by the bar). */
 .lz-menu { --oq: cubic-bezier(.22, 1, .36, 1); --oexpo: cubic-bezier(.16, 1, .3, 1); --insine: cubic-bezier(.12, 0, .39, 0);
-  --el: linear(0, .518, 1.097, 1.364, 1.296, 1.081, .912, .87, .924, 1, 1.043, 1.041, 1.016, .992, .984, .989, .998, 1.005, 1.006, 1.003, .999, .998, .998, 1, 1); }
+  --el: var(--el-out); }
 .lz-stage { position: absolute; inset: 0; z-index: 3; pointer-events: none; transform: translateY(20px); transition: transform 500ms var(--oq); }
 .lz-menu[data-state="initial"] .lz-stage { transform: none; }
 /* the 100px band: Gray(50), squashed flat while the big logo waits; fades in 150ms after the logo starts to move */
@@ -20289,6 +20295,11 @@ const ICON_SRC = {"home":["P","<path d=\"M222.14,105.85l-80-80a20,20,0,0,0-28.28
 /* ===== 12-ui-core.js ===== */
 /* UIManager: icons, toasts, dialogs, menus, background, toolbar and the ScreenManager. */
 
+/** Older browsers throw if a scripted animation uses an easing they cannot parse. */
+function supportedAnimationEasing(easing) {
+  return CSS.supports('animation-timing-function', easing) ? easing : 'cubic-bezier(.22, 1, .36, 1)';
+}
+
 // every slider's bar fills up to its handle as it's moved — one that forgot to say so stayed half full (Ranked Play's
 // star rating): its own code still sets it when the value's set from elsewhere
 document.addEventListener('input', e => {
@@ -20729,7 +20740,7 @@ const Toast = {
       } else if (x > 30 || vx > 0.3) close();
       else {
         const a = el.animate([{ translate: `${x}px ${y}px`, rotate: `${Math.min(0, x * 0.1)}deg` }, { translate: '0px 0px', rotate: '0deg' }],
-          { duration: 800, easing: getComputedStyle(document.documentElement).getPropertyValue('--el-out') || 'ease-out' });
+          { duration: 800, easing: supportedAnimationEasing(getComputedStyle(document.documentElement).getPropertyValue('--el-out').trim()) });
         a._spring = true;
         x = y = 0; el.style.translate = ''; el.style.rotate = '';
       }
@@ -21601,7 +21612,10 @@ const VolumeOverlay = {
 const LazerCursor = {
   TEX_W: 312, TEX_H: 442, BASE: 0.15,
   /** CSS linear() easings for osu!framework's elastic curves. */
-  ease(fn) { const pts = []; for (let i = 0; i <= 48; i++) pts.push(fn(i / 48).toFixed(4)); return `linear(${pts.join(', ')})`; },
+  ease(fn) {
+    const points = Array.from({ length: 49 }, (_, i) => fn(i / 48).toFixed(4));
+    return supportedAnimationEasing(`linear(${points.join(', ')})`);
+  },
   apply() {
     const on = !this.missing && Settings.get('ui.lazerCursor') !== false && matchMedia('(hover: hover)').matches;
     document.body.classList.toggle('lz-cursor', on); cssSheet('lz-cursor', on);
@@ -32231,6 +32245,9 @@ const SkinsScreen = {
  *  (osu!lazer shows its changelog after an update); new players start with everything marked as seen. */
 // What's new: only what a player will notice, in a few words each (no behind-the-scenes changes)
 const CHANGELOG = [
+  { id: '2026.12.07c', title: 'Menu animation compatibility', sections: [
+    { title: 'Menus', items: ['Fixed an error that appeared when clicking menu buttons in older browsers.'] }
+  ] },
   { id: '2026.12.07b', title: 'Main menu fix for older browsers', sections: [
     { title: 'Menus', items: ['Fixed the logo covering main menu buttons in some older browsers so you can open Multiplayer and the Lounge.'] }
   ] },
@@ -42007,7 +42024,7 @@ const SpectatorChat = {
 const BUNDLED_KORI_VERSION = 2;
 /** This page's build (build.mjs puts it in, and the same one in public/sw.js): how an update is told from the page you
  *  already have. */
-const APP_BUILD = 'bf3f73476a70';
+const APP_BUILD = '5494357ae02b';
 
 const App = {
   lastReport: null,

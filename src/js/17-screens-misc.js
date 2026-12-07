@@ -913,6 +913,9 @@ const SkinsScreen = {
  *  (osu!lazer shows its changelog after an update); new players start with everything marked as seen. */
 // What's new: only what a player will notice, in a few words each (no behind-the-scenes changes)
 const CHANGELOG = [
+  { id: '2026.12.07c', title: 'Menu animation compatibility', sections: [
+    { title: 'Menus', items: ['Fixed an error that appeared when clicking menu buttons in older browsers.'] }
+  ] },
   { id: '2026.12.07b', title: 'Main menu fix for older browsers', sections: [
     { title: 'Menus', items: ['Fixed the logo covering main menu buttons in some older browsers so you can open Multiplayer and the Lounge.'] }
   ] },
