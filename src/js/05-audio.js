@@ -11,9 +11,12 @@ const AudioManager = {
   init() {
     if (this.ctx) return this.ctx;
     const AC = window.AudioContext || window.webkitAudioContext;
-    // (iOS: the page's sound follows the ring/silent switch unless it says it's media — on a phone set to silent the
-    // game played without a sound. The Audio Session API, Safari 16.4+; elsewhere there's nothing to set)
-    try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch { /* not settable */ }
+    // On iOS, a playback session makes Web Audio eligible for the lock-screen player. Ambient sound stays in the game
+    // and respects the device's Silent Mode. Keep desktop media controls available.
+    try {
+      const mobile = typeof Mobile !== 'undefined' && (Mobile.ios || Mobile.touch);
+      if (navigator.audioSession) navigator.audioSession.type = mobile ? 'ambient' : 'playback';
+    } catch { /* Audio Session API unavailable or not settable */ }
     this.ctx = new AC({ latencyHint: 'interactive' });
     // the browser can suspend audio on its own (another app takes the output, Safari's "interrupted"): gameplay pauses
     this.ctx.onstatechange = () => Bus.emit('audio:state', this.ctx.state);
@@ -281,7 +284,7 @@ const Music = {
   /** Resolves false when another track was opened or loaded while this one was decoding: that one stays, so the
    *  caller doesn't play this one. */
   async open(blob, key, meta) {
-    if (!(typeof Mobile !== 'undefined' && Mobile.touch)) { this.stream(blob, key, meta); return true; }
+    if (!(typeof Mobile !== 'undefined' && (Mobile.ios || Mobile.touch))) { this.stream(blob, key, meta); return true; }
     AudioManager.init();
     const seq = this._seq = (this._seq || 0) + 1;
     const [setId, ...rest] = key.split('/');
@@ -509,7 +512,7 @@ const TrackCache = {
  *  game server) and played through Web Audio, so Android doesn't show a "Media output" player in the notifications.
  *  Used like an Audio: volume, play(), pause(), onended. */
 function previewPlayer(url) {
-  if (!(typeof Mobile !== 'undefined' && Mobile.touch)) return new Audio(url);
+  if (!(typeof Mobile !== 'undefined' && (Mobile.ios || Mobile.touch))) return new Audio(url);
   const p = { volume: 1, onended: null, _stopped: false, _src: null,
     async play() {
       AudioManager.init();
