@@ -3428,10 +3428,10 @@ body.f-cl #toasts { opacity: 0; pointer-events: none; }
 .lz-ico-b { display: grid; place-items: center; transform-origin: 50% 50%; }
 .lz-ico .i { width: 32px; height: 32px; filter: drop-shadow(0 2px 0 rgba(0, 0, 0, .2)); }
 .lz-label { position: absolute; left: 0; right: 0; bottom: 7px; margin-left: -3px; text-align: center; font-size: 16px; font-weight: 500; line-height: 16px; white-space: nowrap; text-shadow: 0 1px 0 rgba(0, 0, 0, .2); }
-/* the logo: 512px, in the middle while waiting; half size, 228px left of centre, in the bar */
+/* Move and shrink the logo with transform so it clears the menu in older browsers too. */
 .lz-logo { position: absolute; left: 50%; top: 50%; width: 512px; height: 512px; margin: -256px 0 0 -256px; pointer-events: none;
-  translate: calc(var(--lz-x) - 228px) 0; scale: .5; transition: translate 200ms cubic-bezier(.11, 0, .5, 0), scale 200ms cubic-bezier(.11, 0, .5, 0); }
-.lz-menu[data-state="initial"] .lz-logo { translate: 0 0; scale: 1; transition: translate 800ms var(--oexpo) 150ms, scale 800ms var(--oexpo) 150ms; }
+  transform: translateX(calc(var(--lz-x) - 228px)) scale(.5); transition: transform 200ms cubic-bezier(.11, 0, .5, 0); }
+.lz-menu[data-state="initial"] .lz-logo { transform: none; transition: transform 800ms var(--oexpo) 150ms; }
 .lz-lh, .lz-lb, .lz-la, .lz-lbt { position: absolute; inset: 0; }
 .lz-la { transition: scale 300ms cubic-bezier(.3, .7, .4, 1); } /* (eased between the music's level readings: see HomeScreen.loop) */
 .lz-lh { transition: scale 500ms var(--el); }
@@ -3908,8 +3908,8 @@ html.touch img { -webkit-user-drag: none; }
 /* ── Phones held upright: the main menu stacks — the logo above, its buttons in a column under it (the row of
    lazer's button system doesn't fit across a portrait screen) */
 @media (orientation: portrait) and (max-width: 700px) {
-  .lz-menu .lz-logo { translate: 0 -150px; scale: .5; }
-  .lz-menu[data-state="initial"] .lz-logo { translate: 0 0; scale: .68; }
+  .lz-menu .lz-logo { transform: translateY(-150px) scale(.5); }
+  .lz-menu[data-state="initial"] .lz-logo { transform: scale(.68); }
   .lz-area { top: calc(50% - 10px); height: auto; margin-top: 0; display: flex; flex-direction: column; align-items: center; gap: 10px; }
   .lz-area-bg { display: none; }
   .lz-left, .lz-right { position: static; flex-direction: column; align-items: center; gap: 10px; }
@@ -5637,8 +5637,8 @@ button.chat-avatar:disabled { cursor: default; }
 
 /* Tall desktop windows use the same stacked home menu as upright screens. */
 @media (hover: hover) and (orientation: portrait) {
-  .lz-menu .lz-logo { translate: 0 -190px; scale: .5; }
-  .lz-menu[data-state="initial"] .lz-logo { translate: 0 0; scale: .68; }
+  .lz-menu .lz-logo { transform: translateY(-190px) scale(.5); }
+  .lz-menu[data-state="initial"] .lz-logo { transform: scale(.68); }
   .lz-area { top: calc(50% - 30px); height: auto; margin-top: 0; display: flex; flex-direction: column; align-items: center; gap: 10px; }
   .lz-left, .lz-right { position: static; flex-direction: column; align-items: center; gap: 10px; }
   .lz-right { order: 1; } .lz-left { order: 2; }

@@ -913,6 +913,9 @@ const SkinsScreen = {
  *  (osu!lazer shows its changelog after an update); new players start with everything marked as seen. */
 // What's new: only what a player will notice, in a few words each (no behind-the-scenes changes)
 const CHANGELOG = [
+  { id: '2026.12.07b', title: 'Main menu fix for older browsers', sections: [
+    { title: 'Menus', items: ['Fixed the logo covering main menu buttons in some older browsers so you can open Multiplayer and the Lounge.'] }
+  ] },
   { id: '2026.12.07', title: 'Pin your favorite scores', sections: [
     { title: 'Profiles', items: ['Pin up to five of your scores above your profile’s regular lists. Use the pin button beside a score; pins are visible to other players and sync across your devices.'] }
   ] },
