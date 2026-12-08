@@ -51,17 +51,17 @@ const WakeLock = {
 };
 
 const PlayScreen = {
-  phone() { return typeof Mobile !== 'undefined' && Mobile.touch; },
+  phone() { return Mobile.touch || !!MobileViewport.frame; },
   want() { return Settings.get('input.fullscreenOnPlay') || this.phone(); },
   /** Starting a song. On a computer with "Fullscreen while playing" off (the default there) this leaves the window
    *  exactly as it is — no fullscreen, no taking Esc from the browser, no turning the screen. */
   enter() {
     if (!this.want()) return;
-    const el = document.documentElement;
+    const hostDocument = MobileViewport.host.document, el = hostDocument.documentElement;
     // (fullscreen keeps Esc for the game — the Keyboard Lock API: one press pauses, holding it leaves fullscreen —
     // only when the game itself made the song fullscreen)
     const keys = () => { try { navigator.keyboard && navigator.keyboard.lock && navigator.keyboard.lock(['Escape']).catch(() => {}); this._keys = true; } catch { /* not supported */ } };
-    if (document.fullscreenElement) { if (this._ours) keys(); this.lock(); return; }
+    if (hostDocument.fullscreenElement) { if (this._ours) keys(); this.lock(); return; }
     // (a phone isn't put into fullscreen for a song: the browser's exit-fullscreen notice would cover it each time —
     // the menus' first tap already made it fullscreen once)
     if (this.phone()) { this.lock(); return; }
@@ -72,12 +72,12 @@ const PlayScreen = {
   lock() { if (this.phone() && typeof Orientation !== 'undefined') Orientation.lock(Orientation.wanted('gameplay')); },
   unlock() {
     if (this._keys) { this._keys = false; try { navigator.keyboard && navigator.keyboard.unlock && navigator.keyboard.unlock(); } catch { /* not supported */ } }
-    if (!document.fullscreenElement) this._ours = false;
+    if (!MobileViewport.host.document.fullscreenElement) this._ours = false;
     // (the screen's turn after the song is Orientation's: it follows each screen — results either way up, menus sideways)
   },
   /** On the gameplay screen: a tap or click (a gesture the browser accepts for fullscreen) restores it. */
   attach(el) {
-    const back = () => { if (this.want() && !document.fullscreenElement && Screens.currentName === 'gameplay') this.enter(); };
+    const back = () => { if (this.want() && !MobileViewport.host.document.fullscreenElement && Screens.currentName === 'gameplay') this.enter(); };
     for (const t of ['pointerup', 'touchend']) el.addEventListener(t, back, { passive: true });
   },
 };
@@ -272,10 +272,10 @@ const GameplayScreen = {
     // or on a phone a tap to go back
     this._fsc = () => {
       const s = this.s;
-      if (document.fullscreenElement || !PlayScreen.want() || App.installed || !s || !(s.running || this.cdEl) || s.mp || s.spectate || s.replay) return;
+      if (MobileViewport.host.document.fullscreenElement || !PlayScreen.want() || App.installed || !s || !(s.running || this.cdEl) || s.mp || s.spectate || s.replay) return;
       this.pauseAway();
     };
-    document.addEventListener('fullscreenchange', this._fsc);
+    MobileViewport.host.document.addEventListener('fullscreenchange', this._fsc);
     // spectating: coming back to the tab goes straight back to the live play (no pause menu)
     this._vis = () => { if (document.visibilityState === 'visible' && this.s && this.s.spectate) Spectate.catchUp(this, this.s); };
     document.addEventListener('visibilitychange', this._vis);
@@ -387,7 +387,7 @@ const GameplayScreen = {
     if (this.el && this._touch) for (const t of ['touchstart', 'touchmove', 'touchend', 'touchcancel']) this.el.removeEventListener(t, this._touch);
     document.removeEventListener('visibilitychange', this._vis);
     window.removeEventListener('resize', this._orient);
-    document.removeEventListener('fullscreenchange', this._fsc);
+    MobileViewport.host.document.removeEventListener('fullscreenchange', this._fsc);
     this.tapEl && this.tapEl.remove(); this.tapEl = null;
     WakeLock.release();
     PlayScreen.unlock();

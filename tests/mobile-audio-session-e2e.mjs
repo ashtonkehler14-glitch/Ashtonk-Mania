@@ -51,8 +51,10 @@ try {
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
     await page.goto(`http://127.0.0.1:${server.address().port}`);
-    await page.waitForSelector('#loading-screen.done', { state: 'attached' });
-    const audio = await page.evaluate(async () => {
+    const frame = ios && await page.waitForSelector('#am-mobile-viewport', { state: 'attached' });
+    const game = frame ? await frame.contentFrame() : page;
+    await game.waitForSelector('#loading-screen.done', { state: 'attached' });
+    const audio = await game.evaluate(async () => {
       const path = '/lazer/cursor-tap.wav';
       await AudioManager.resume();
       const preview = previewPlayer(path);
@@ -74,7 +76,7 @@ try {
       musicElement: !mobile,
       bufferSource: mobile,
     }, label);
-    await page.waitForFunction(() => Music.playing && Music.time > 0);
+    await game.waitForFunction(() => Music.playing && Music.time > 0);
     assert.deepEqual(errors, [], label);
     await page.close();
     console.log(`PASS ${label}: audio plays with the expected media session`);

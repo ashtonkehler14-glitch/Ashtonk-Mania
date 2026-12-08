@@ -362,7 +362,7 @@ const App = {
       const build = await this.swBuild(sw.controller);
       if (build === APP_BUILD || this._updateReady) return; // (this page's own version: nothing to install)
       this._updateReady = true;
-      const notify = () => Toast.show('Update ready to install', kbHint('Click to restart!', 'Tap to restart!'), { timeout: 15000, onClick: () => location.reload() });
+      const notify = () => Toast.show('Update ready to install', kbHint('Click to restart!', 'Tap to restart!'), { timeout: 15000, onClick: () => MobileViewport.host.location.reload() });
       // (as lazer holds notifications while you play, it waits for the song to be over — and, found while the game
       // was in the background, for you to be back: the toast would be gone before you saw it)
       const when = () => {
@@ -390,16 +390,20 @@ const App = {
    *  that watch for scam pages count a page touching its history as it opens as one sending you somewhere, and put
    *  their warning over the game. */
   dropPreview() {
-    if (!/^https?:$/.test(location.protocol) || !document.wasDiscarded) return; // (only web pages get the picture)
-    requestAnimationFrame(() => setTimeout(() => { try { history.replaceState(history.state, '', location.href); } catch { /* fine */ } }, 0));
+    const host = MobileViewport.host;
+    if (!/^https?:$/.test(location.protocol) || !host.document.wasDiscarded) return; // (only web pages get the picture)
+    requestAnimationFrame(() => setTimeout(() => {
+      try { host.history.replaceState(host.history.state, '', host.location.href); } catch { /* fine */ }
+    }, 0));
   },
   initPWA() {
     if ('serviceWorker' in navigator && window.isSecureContext && /^https?:/.test(location.protocol))
       navigator.serviceWorker.register('sw.js').then(reg => this.watchUpdates(reg)).catch(e => console.warn('service worker', e));
-    if (window.__bip) this.installPrompt = window.__bip; // (it came before boot)
-    window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); this.installPrompt = e; Bus.emit('install:available', true); });
-    window.addEventListener('appinstalled', () => { this.keepStorage({ start: true }); this.installPrompt = null; Bus.emit('install:available', false); Toast.ok('Ashtonk!mania installed', 'Open it from your apps — it works offline too.'); });
-    if ('launchQueue' in window) window.launchQueue.setConsumer(async params => {
+    const host = MobileViewport.host;
+    if (host.__bip) this.installPrompt = host.__bip;
+    MobileViewport.listen(host, 'beforeinstallprompt', e => { e.preventDefault(); this.installPrompt = e; Bus.emit('install:available', true); });
+    MobileViewport.listen(host, 'appinstalled', () => { this.keepStorage({ start: true }); this.installPrompt = null; Bus.emit('install:available', false); Toast.ok('Ashtonk!mania installed', 'Open it from your apps — it works offline too.'); });
+    if ('launchQueue' in host) host.launchQueue.setConsumer(async params => {
       if (!params.files || !params.files.length) return;
       const files = await Promise.all(params.files.map(f => f.getFile()));
       this.importFiles(files);
@@ -420,7 +424,7 @@ const App = {
   /** Files shared to the installed app from another app (Android's share sheet): the service worker kept them. */
   async takeShared() {
     if (!/[?&]shared=1/.test(location.search) || !('caches' in window)) return;
-    try { history.replaceState(history.state, '', location.pathname); } catch { /* fine */ }
+    try { MobileViewport.replaceURL(location.pathname); } catch { /* fine */ }
     try {
       const cache = await caches.open('ashtonk-shared'), files = [];
       for (const k of await cache.keys()) {
@@ -431,7 +435,7 @@ const App = {
       if (files.length) this.importFiles(files);
     } catch (e) { console.warn('shared files', e); }
   },
-  get installed() { return ['fullscreen', 'standalone', 'minimal-ui'].some(m => window.matchMedia && matchMedia(`(display-mode: ${m})`).matches); },
+  get installed() { return ['fullscreen', 'standalone', 'minimal-ui'].some(m => MobileViewport.host.matchMedia(`(display-mode: ${m})`).matches); },
   async install() {
     const p = this.installPrompt;
     if (!p) return false;
@@ -506,7 +510,10 @@ Memory       ${performance.memory ? fmtBytes(performance.memory.usedJSHeapSize) 
   },
 };
 
-window.addEventListener('DOMContentLoaded', () => App.boot());
+window.addEventListener('DOMContentLoaded', () => {
+  const boot = () => App.boot();
+  if (!MobileViewport.mount(boot)) boot();
+});
 
 /** Media keys and the system's media controls (lazer's MusicController hotkeys): play / pause, next and previous
  *  track for the menu music, with the song's title, artist and background shown by the OS. Ignored in game. */

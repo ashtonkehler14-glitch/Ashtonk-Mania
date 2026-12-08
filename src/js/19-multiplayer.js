@@ -512,7 +512,7 @@ const Multiplayer = {
   async joinFromLink() {
     const code = new URLSearchParams(location.search).get('join');
     if (!code) return;
-    const u = new URL(location.href); u.searchParams.delete('join'); history.replaceState(null, '', u);
+    const u = new URL(location.href); u.searchParams.delete('join'); MobileViewport.replaceURL(u, null);
     if (!/^[A-Za-z0-9]{4,8}$/.test(code) || !this.available()) return;
     await Screens.go('multiplayer');
     try { await this.join(code); Toast.ok('Joined the room', code.toUpperCase()); }

@@ -85,4 +85,82 @@ try {
   }
   assert.deepEqual(errors, []);
   console.log('PASS mobile orientation requests, gameplay without a rotate prompt, and reachable results actions');
+
+  const phone = await browser.newPage({
+    viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true,
+    userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1',
+  });
+  const phoneErrors = [];
+  phone.on('pageerror', error => phoneErrors.push(error.message));
+  await phone.addInitScript(() => {
+    localStorage.setItem('am.noInstallPrompt', '1');
+    window.orientationRequests = [];
+    screen.orientation.lock = async kind => {
+      window.orientationRequests.push(kind);
+      throw new DOMException('Orientation lock unavailable', 'NotSupportedError');
+    };
+    document.addEventListener('DOMContentLoaded', () => {
+      document.documentElement.requestFullscreen = async () => { throw new Error('Fullscreen unavailable'); };
+    });
+  });
+  await phone.goto(`http://127.0.0.1:${server.address().port}`);
+  const frame = phone.locator('#am-mobile-viewport');
+  const game = await (await frame.elementHandle()).contentFrame();
+  await game.waitForSelector('#loading-screen.done', { state: 'attached' });
+  if (await game.$('.onboarding')) {
+    if (await game.$('.setup-choice[data-id=new]')) await game.click('.setup-choice[data-id=new]');
+    await game.fill('.onboarding .ob-name', 'RotationTester');
+    await game.locator('.onboarding .ob-name').press('Enter');
+    await game.waitForSelector('.setup-step-wom, .setup-step-mobile');
+    await game.evaluate(() => Onboarding.finish());
+    await game.waitForSelector('.onboarding', { state: 'detached' });
+  }
+  await game.waitForFunction(() => !Screens.busy && Mobile.touch && matchMedia('(orientation: landscape)').matches);
+  await game.evaluate(() => {
+    Overlays.closeAll();
+    HomeScreen.setState('initial', true);
+  });
+  assert.equal(await phone.evaluate(() => window.orientationRequests.at(-1)), 'landscape');
+  assert.equal(await frame.evaluate(el => Math.round(el.getBoundingClientRect().width)), 390);
+  const logo = await game.locator('.lz-cookie').evaluate(el => {
+    const rect = el.getBoundingClientRect();
+    return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+  });
+  await phone.touchscreen.tap(390 - logo.y, logo.x);
+  await game.waitForSelector('.lz-menu[data-state=top] [data-id=play].exp');
+  const installEventForwarded = await game.evaluate(() => {
+    const install = new parent.Event('beforeinstallprompt', { cancelable: true });
+    parent.dispatchEvent(install);
+    return App.installPrompt === install && install.defaultPrevented;
+  });
+  assert.equal(installEventForwarded, true);
+  await phone.setViewportSize({ width: 844, height: 390 });
+  await game.evaluate(async () => {
+    Overlays.closeAll();
+    const beatmap = await (await fetch('/tests/fixtures/test-set.osz')).blob();
+    const report = await BeatmapManager.importFiles([new File([beatmap], 'test-set.osz')]);
+    if (!report.sets.length) throw new Error(report.errors.join());
+    const map = [...BeatmapManager.maps.values()].find(map => map.keys === 4 && !map.problems.length);
+    Settings.set('gameplay.mobileLayout', 'portrait');
+    await AudioManager.resume();
+    Game.launch({ mapId: map.id, mods: ['NF'], mode: 'play', quick: true });
+  });
+  await game.waitForFunction(() => GameplayScreen.s?.running && GameplayScreen.renderer.H > GameplayScreen.renderer.W);
+  assert.equal(await phone.evaluate(() => window.orientationRequests.at(-1)), 'portrait');
+  assert.equal(await frame.evaluate(el => new DOMMatrix(getComputedStyle(el).transform).b), -1);
+  await game.evaluate(() => Screens.go('home'));
+  await game.waitForFunction(() => Screens.currentName === 'home' && innerWidth > innerHeight);
+  await phone.setViewportSize({ width: 844, height: 390 });
+  await game.waitForFunction(() => innerWidth === 844 && innerHeight === 390);
+  assert.equal(await frame.evaluate(el => new DOMMatrix(getComputedStyle(el).transform).b), 0);
+  await phone.setViewportSize({ width: 390, height: 844 });
+  await game.waitForFunction(() => innerWidth === 844 && innerHeight === 390);
+  assert.equal(await frame.evaluate(el => new DOMMatrix(getComputedStyle(el).transform).b), 1);
+  assert.equal(await game.locator('.rot-prompt').count(), 0);
+  await phone.waitForFunction(() => navigator.serviceWorker.controller);
+  await phone.context().setOffline(true);
+  await phone.reload();
+  await phone.frameLocator('#am-mobile-viewport').locator('#loading-screen.done').waitFor({ state: 'attached' });
+  assert.deepEqual(phoneErrors, []);
+  console.log('PASS forced landscape with native rotation blocked, working touch input, portrait gameplay, and offline reload');
 } finally { if(browser) await browser.close(); server.close(); }

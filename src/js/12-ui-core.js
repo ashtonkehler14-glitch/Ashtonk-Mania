@@ -1524,6 +1524,7 @@ const Zoom = {
     return bz;
   },
   guess() {
+    if (MobileViewport.frame) return 1; // The phone's outer window can be sideways from the game's viewport.
     const ow = window.outerWidth, iw = window.innerWidth;
     if (!ow || !iw) return 1;
     const raw = ow / iw;
@@ -1574,11 +1575,11 @@ const Zoom = {
 };
 
 function toggleFullscreen(force) {
-  const el = document.documentElement;
-  const on = !!document.fullscreenElement;
+  const hostDocument = MobileViewport.host.document, el = hostDocument.documentElement;
+  const on = !!hostDocument.fullscreenElement;
   if (force === undefined) force = !on;
   if (force && !on) return (el.requestFullscreen ? el.requestFullscreen({ navigationUI: 'hide' }) : Promise.reject()).catch(() => Toast.err('Fullscreen unavailable', 'Your browser blocked fullscreen.'));
-  if (!force && on) return document.exitFullscreen().catch(() => {});
+  if (!force && on) return hostDocument.exitFullscreen().catch(() => {});
   return Promise.resolve();
 }
 

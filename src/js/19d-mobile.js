@@ -11,10 +11,10 @@ const Mobile = {
 
   /** Right after loading (before the first-run setup): recommend the app. */
   early() {
+    if (this.touch || MobileViewport.frame) Orientation.init();
     if (!this.touch) return;
     this.noZoom();
     this.longPress();
-    Orientation.init();
     // (once a visit: not again on every reload — and never over a multiplayer match the reload is taking you back into)
     let quiet = false, again = false;
     try {
@@ -108,12 +108,13 @@ const Mobile = {
     let armed = false;
     // (on a real touch or key only — not the Esc this sends for Back — and when the finger lifts: that's when the
     // browser counts the touch as you using the page)
-    const mark = e => { if (armed || !e.isTrusted) return; armed = true; try { history.pushState({ amBack: 1 }, ''); } catch {} };
+    const host = MobileViewport.host;
+    const mark = e => { if (armed || !e.isTrusted) return; armed = true; try { host.history.pushState({ amBack: 1 }, ''); } catch {} };
     const atRoot = () => Screens.currentName === 'home' && HomeScreen.menuState === 'initial' && !Overlays.top() && !(typeof SettingsPanel !== 'undefined' && SettingsPanel.o);
     for (const ev of ['pointerup', 'keydown']) addEventListener(ev, mark, { capture: true, passive: true });
-    addEventListener('popstate', () => {
+    MobileViewport.listen(host, 'popstate', () => {
       armed = false;
-      if (atRoot()) { history.back(); return; }
+      if (atRoot()) { host.history.back(); return; }
       const t = document.activeElement && document.activeElement !== document.body ? document.activeElement : document.body;
       if (t.blur && /^(INPUT|TEXTAREA)$/.test(t.tagName)) t.blur(); // (Back puts the keyboard away first, as on Android)
       else t.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true, cancelable: true }));
@@ -162,6 +163,61 @@ const Mobile = {
         h('button.btn.primary', { onclick: install }, icon('download'), canPrompt || !this.ios ? 'Install the app' : 'How to install'),
         h('button.mob-inst-skip', { onclick: close }, 'Continue on the website (not recommended)')),
       h('label.mob-inst-quiet', h('input', { type: 'checkbox', onchange: e => { try { e.target.checked ? localStorage.setItem('am.noInstallPrompt', '1') : localStorage.removeItem('am.noInstallPrompt'); } catch { /* private mode */ } } }), 'Don\'t remind me again')));
+  },
+};
+
+/** A rotated frame has its own viewport, so the game's media queries, canvas and touch input all use the same axes. */
+const MobileViewport = {
+  id: 'am-mobile-viewport',
+  get frame() { return window.frameElement?.id === this.id ? window.frameElement : null; },
+  get host() { return this.frame ? window.parent : window; },
+  mount(onFailure) {
+    if (window !== window.top || Host.standalone) return false;
+    const browser = navigator.userAgentData;
+    const mobileUA = /Android|Mobile/i.test(navigator.userAgent) || browser?.mobile || browser?.platform === 'Android';
+    if (!Mobile.ios && !(Mobile.touch && mobileUA)) return false;
+    const frame = h('iframe', { id: this.id, title: 'Ashtonk!mania', src: location.href });
+    frame.style.cssText = 'position:fixed; top:50%; left:50%; display:block; border:0; background:#18171c; z-index:10000';
+    const app = $('#app');
+    app.style.display = 'none';
+    const resize = () => {
+      const { clientWidth: width, clientHeight: height } = document.documentElement;
+      const upright = height > width;
+      const kind = frame.dataset.orientation || 'landscape';
+      const turn = kind === 'landscape' && upright ? 90 : kind === 'portrait' && !upright ? -90 : 0;
+      frame.style.width = (turn ? height : width) + 'px';
+      frame.style.height = (turn ? width : height) + 'px';
+      frame.style.transform = `translate(-50%, -50%) rotate(${turn}deg)`;
+    };
+    resize();
+    window.addEventListener('resize', resize);
+    frame.addEventListener('orientation-preference', resize);
+    frame.addEventListener('load', () => {
+      if (frame.contentDocument?.getElementById('loading-screen')) return;
+      window.removeEventListener('resize', resize);
+      frame.remove();
+      app.style.display = '';
+      onFailure();
+    }, { once: true });
+    document.body.append(frame);
+    return true;
+  },
+  orient(kind) {
+    const frame = this.frame;
+    if (!frame || frame.dataset.orientation === kind) return;
+    frame.dataset.orientation = kind;
+    frame.dispatchEvent(new Event('orientation-preference'));
+  },
+  /** Keep the address bar and the game URL in sync when one-time launch parameters are consumed. */
+  replaceURL(url, state = history.state) {
+    history.replaceState(state, '', url);
+    if (this.frame) this.host.history.replaceState(this.host.history.state, '', url);
+  },
+  listen(target, name, callback) {
+    target.addEventListener(name, callback);
+    if (this.frame) window.addEventListener('pagehide', e => {
+      if (!e.persisted) target.removeEventListener(name, callback);
+    });
   },
 };
 
@@ -286,10 +342,11 @@ const Orientation = {
     return layout === 'landscape' || layout === 'expanded' ? 'landscape' : 'any';
   },
   async lock(kind = this.wanted()) {
-    try { await screen.orientation?.lock?.(kind); } catch { /* browser does not allow orientation locking */ }
+    MobileViewport.orient(kind);
+    try { await MobileViewport.host.screen.orientation?.lock?.(kind); } catch { /* browser does not allow orientation locking */ }
   },
   init() {
-    document.addEventListener('fullscreenchange', () => this.lock());
+    MobileViewport.listen(MobileViewport.host.document, 'fullscreenchange', () => this.lock());
     Bus.on('screen:changed', () => this.lock());
     Bus.on('settings:changed', key => { if (key === 'gameplay.mobileLayout' || key === '*') this.lock(); });
     this.lock();
@@ -318,10 +375,11 @@ if (Mobile.touch) {
   // it was lost — but never during a song: each time a page goes fullscreen the browser shows its own "to exit full
   // screen…" notice, which no page can hide, and it covered the song)
   const full = () => {
-    if (document.fullscreenElement || !document.documentElement.requestFullscreen) return;
+    const hostDocument = MobileViewport.host.document;
+    if (hostDocument.fullscreenElement || !hostDocument.documentElement.requestFullscreen) return;
     if (document.querySelector('.mob-inst')) return; // (not while the install prompt is up)
     if (typeof Screens !== 'undefined' && Screens.currentName === 'gameplay') return;
-    document.documentElement.requestFullscreen({ navigationUI: 'hide' }).then(() => Orientation.lock(), () => {});
+    hostDocument.documentElement.requestFullscreen({ navigationUI: 'hide' }).then(() => Orientation.lock(), () => {});
   };
   document.addEventListener('pointerup', full, true);
   // (back from the phone's own panels or another app: the layout is fitted to the whole screen again — the browser
@@ -329,5 +387,5 @@ if (Mobile.touch) {
   const refit = () => { for (const ms of [0, 250, 700]) setTimeout(() => window.dispatchEvent(new Event('resize')), ms); };
   document.addEventListener('visibilitychange', () => { if (!document.hidden) refit(); });
   window.addEventListener('focus', refit);
-  document.addEventListener('fullscreenchange', refit);
+  MobileViewport.listen(MobileViewport.host.document, 'fullscreenchange', refit);
 }
