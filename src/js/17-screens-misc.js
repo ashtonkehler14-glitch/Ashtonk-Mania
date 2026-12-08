@@ -913,6 +913,9 @@ const SkinsScreen = {
  *  (osu!lazer shows its changelog after an update); new players start with everything marked as seen. */
 // What's new: only what a player will notice, in a few words each (no behind-the-scenes changes)
 const CHANGELOG = [
+  { id: '2026.12.08', title: 'Mobile rotation without prompts', sections: [
+    { title: 'Mobile', items: ['The game switches to the preferred orientation when your browser allows it. If it can’t switch, menus and songs stay usable in the current orientation.'] }
+  ] },
   { id: '2026.12.07e', title: 'Mobile audio stays in the game', sections: [
     { title: 'Audio', items: ['Game audio no longer registers as lock-screen playback on iPhone and iPad. It follows the device’s Silent Mode.'] }
   ] },

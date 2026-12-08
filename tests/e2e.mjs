@@ -2773,17 +2773,17 @@ check('identical toasts don\'t stack', dupToasts === 2, String(dupToasts));
   await mp.evaluate(() => { const m = [...AshtonkMania.BeatmapManager.maps.values()].find(x => x.version === '4K Normal'); AshtonkMania.Screens.go('gameplay', { mapId: m.id, mods: [], force: true }); });
   await mp.waitForFunction(() => AshtonkMania.GameplayScreen.s && AshtonkMania.GameplayScreen.s.running, null, { timeout: 20000 }).catch(() => {});
   const asHeld = await mp.evaluate(() => { const G = AshtonkMania.GameplayScreen, r = G.renderer, b = G.canvas.parentElement.getBoundingClientRect();
-    return { prompt: !document.querySelector('.rot-prompt').hidden, running: !!(G.s && G.s.running), cols: [0.1, 0.3, 0.6, 0.9].map(f => r.columnAt(b.left + b.width * f)).join() }; });
+    return { prompt: !!document.querySelector('.rot-prompt'), running: !!(G.s && G.s.running), cols: [0.1, 0.3, 0.6, 0.9].map(f => r.columnAt(b.left + b.width * f)).join() }; });
   check('phone sideways, Automatic: the song plays as it\'s held (no prompt), each quarter of the screen a column', !asHeld.prompt && asHeld.running && asHeld.cols === '0,1,2,3', JSON.stringify(asHeld));
-  // Portrait, held sideways: the song waits, the prompt asking for the phone upright; turned, it starts upright
+  // Portrait preference with rotation unavailable: gameplay still starts in the device's current orientation.
   await mp.evaluate(() => { AshtonkMania.Settings.set('gameplay.mobileLayout', 'portrait'); const m = [...AshtonkMania.BeatmapManager.maps.values()].find(x => x.version === '4K Normal'); AshtonkMania.Screens.go('gameplay', { mapId: m.id, mods: [], force: true }); });
-  await mp.waitForTimeout(4000);
-  const waits = await mp.evaluate(() => ({ prompt: !document.querySelector('.rot-prompt').hidden, text: document.querySelector('.rot-prompt').textContent, running: !!(AshtonkMania.GameplayScreen.s && AshtonkMania.GameplayScreen.s.running) }));
-  check('phone sideways, Portrait layout: the song waits, asking for the phone upright', waits.prompt && /upright/.test(waits.text) && !waits.running, JSON.stringify(waits));
+  await mp.waitForFunction(() => AshtonkMania.GameplayScreen.s?.running, null, { timeout: 20000 });
+  check('phone sideways, Portrait layout: the song starts without a rotate prompt', await mp.locator('.rot-prompt').count() === 0);
   await mp.setViewportSize({ width: 390, height: 844 });
+  await mp.evaluate(() => { const m = [...AshtonkMania.BeatmapManager.maps.values()].find(x => x.version === '4K Normal'); AshtonkMania.Screens.go('gameplay', { mapId: m.id, mods: [], force: true }); });
   await mp.waitForFunction(() => AshtonkMania.GameplayScreen.s && AshtonkMania.GameplayScreen.s.running, null, { timeout: 20000 });
   await mp.waitForFunction(() => { const r = AshtonkMania.GameplayScreen.renderer; return r && r.H > r.W; }, null, { timeout: 5000 }); // (laid out upright)
-  check('phone upright in gameplay: no prompt', await mp.evaluate(() => document.querySelector('.rot-prompt').hidden));
+  check('phone upright in gameplay: no prompt', await mp.locator('.rot-prompt').count() === 0);
   const fit = await mp.evaluate(() => { const r = AshtonkMania.GameplayScreen.renderer; return r.stageX >= 0 && r.stageX + r.stageW <= r.W + 1; });
   check('phone upright: the playfield fits across the screen', fit);
   check('phone: laid out as FNF plays on phones (arrow-sized columns side by side, a full-height hitbox per column) in your own skin', await mp.evaluate(() => { const S = AshtonkMania.Settings, r = AshtonkMania.GameplayScreen.renderer, size = Math.min(r.H * 0.2 * S.get('gameplay.laneWidth'), r.W * 0.96 / 4);
@@ -2822,7 +2822,7 @@ check('identical toasts don\'t stack', dupToasts === 2, String(dupToasts));
   await mp.evaluate(() => { const m = [...AshtonkMania.BeatmapManager.maps.values()].find(x => x.version === '4K Normal'); AshtonkMania.Screens.go('gameplay', { mapId: m.id, mods: ['AT'], force: true }); });
   await mp.waitForFunction(() => AshtonkMania.Screens.currentName === 'results', null, { timeout: 40000 });
   await mp.waitForTimeout(500);
-  check('phone upright: the results after a song stay upright (no prompt to turn sideways), Retry in reach', await mp.evaluate(() => document.querySelector('.rot-prompt').hidden && !!document.querySelector('.results')));
+  check('phone upright: the results after a song stay upright (no prompt to turn sideways), Retry in reach', await mp.evaluate(() => !document.querySelector('.rot-prompt') && !!document.querySelector('.results')));
   // sideways, the other two: "Landscape (expanded columns)" — wider adjoining columns — and
   // "Landscape", the stage as on a computer; either way the screen's width is split evenly between the columns for
   // touches. Turned upright mid-song, it stops for a tap
@@ -2832,7 +2832,7 @@ check('identical toasts don\'t stack', dupToasts === 2, String(dupToasts));
   const sideways = () => mp.evaluate(() => {
     const G = AshtonkMania.GameplayScreen, r = G.renderer, b = G.canvas.parentElement.getBoundingClientRect(), lw = AshtonkMania.Settings.get('gameplay.laneWidth');
     const wide = Math.min(r.H * 0.2 * lw * (r.W / r.H) / 1.92, r.W * 0.96 / 4);
-    return { prompt: !document.querySelector('.rot-prompt').hidden, running: !!(G.s && G.s.running), cols: [0.1, 0.3, 0.6, 0.9].map(f => r.columnAt(b.left + b.width * f)).join(), fnf: r.fnf,
+    return { prompt: !!document.querySelector('.rot-prompt'), running: !!(G.s && G.s.running), cols: [0.1, 0.3, 0.6, 0.9].map(f => r.columnAt(b.left + b.width * f)).join(), fnf: r.fnf,
       expanded: r.colW.every(w => Math.abs(w - wide) < 0.5) && r.colX.every((x, i) => Math.abs(x - i * wide) < 0.5), sameFall: Math.abs(r.scrollLength - 402 * Math.min(r.H * 0.2 * lw, r.W * 0.96 / 4) / r.layout.columnWidth[0]) < 0.01, skin: r.colW.every((w, i) => Math.abs(w - r.layout.columnWidth[i] * r.s * lw) < 0.5), span: +(r.stageW / r.W).toFixed(2) };
   });
   const ex = await sideways();
@@ -2842,16 +2842,16 @@ check('identical toasts don\'t stack', dupToasts === 2, String(dupToasts));
   check('phone sideways, Landscape: the stage as on a computer (the skin\'s own column widths), touches still split across the screen', !flat.prompt && flat.running && flat.cols === '0,1,2,3' && !flat.fnf && flat.skin && flat.span < ex.span, JSON.stringify(flat));
   await mp.setViewportSize({ width: 390, height: 844 });
   await mp.waitForSelector('.gp-tap', { timeout: 5000 }).catch(() => {});
-  const turned = await mp.evaluate(() => ({ tap: !!document.querySelector('.gp-tap'), running: AshtonkMania.GameplayScreen.s.running, prompt: /sideways/.test(document.querySelector('.rot-prompt:not([hidden])')?.textContent || '') }));
-  check('phone: turned the wrong way mid-song, it stops for a tap, the prompt asking for it sideways again', turned.tap && !turned.running && turned.prompt, JSON.stringify(turned));
+  const turned = await mp.evaluate(() => ({ tap: !!document.querySelector('.gp-tap'), running: AshtonkMania.GameplayScreen.s.running, prompt: !!document.querySelector('.rot-prompt') }));
+  check('phone: rotating mid-song pauses for a tap without a rotate prompt', turned.tap && !turned.running && !turned.prompt, JSON.stringify(turned));
   await mp.setViewportSize({ width: 844, height: 390 });
   await mp.evaluate(() => AshtonkMania.Screens.go('home', {}, {})); await mp.setViewportSize({ width: 390, height: 844 }); await mp.waitForTimeout(500);
   await mp.evaluate(() => { const H = AshtonkMania.Screens.current; if (H.setState) H.setState('top'); }); await mp.waitForTimeout(900);
   check('phone: the whole app fits the visible screen (its bottom isn\'t cut off)', await mp.evaluate(() => { const r = document.querySelector('#app').getBoundingClientRect(); return Math.abs(r.bottom - innerHeight) < 2 && Math.abs(r.right - innerWidth) < 2; }));
   await mp.waitForTimeout(700);
-  check('phone upright in the menus: asked to turn sideways (the game is used sideways, as lazer\'s app)', await mp.evaluate(() => !document.querySelector('.rot-prompt').hidden && /sideways/.test(document.querySelector('.rot-prompt').textContent)));
+  check('phone upright in the menus: portrait layout stays accessible without a rotate prompt', await mp.locator('.lz-btn[data-id="play"].exp').isVisible() && await mp.locator('.rot-prompt').count() === 0);
   await mp.setViewportSize({ width: 844, height: 390 }); await mp.waitForTimeout(500);
-  const land = await mp.evaluate(() => ({ rot: !document.querySelector('.rot-prompt').hidden, z: AshtonkMania.Zoom.z, w: document.querySelector('#app').offsetWidth }));
+  const land = await mp.evaluate(() => ({ rot: !!document.querySelector('.rot-prompt'), z: AshtonkMania.Zoom.z, w: document.querySelector('#app').offsetWidth }));
   check('phone sideways: the desktop interface scaled to the screen as on lazer for Android, at the phone\'s 125% UI scale (no rotate prompt)', !land.rot && land.z > 1.3 && Math.abs(land.w - 844 / (Math.min(844 / 1366, 390 / 768) * 1.25)) < 6, JSON.stringify(land));
   {
     // a tablet-shaped screen and many keys, expanded at the widest lanes: the stage spans it, so the skin's health bar

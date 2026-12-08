@@ -1548,7 +1548,7 @@ const Zoom = {
     const desktop = typeof matchMedia === 'function' && matchMedia('(hover: hover)').matches; // (the same test the narrow-screen CSS uses)
     // a phone or tablet held sideways gets the full interface too, exactly as osu!lazer on Android does: the same
     // 1366×768 layout as a computer, scaled to the screen (so a phone shows what a desktop window shows, smaller).
-    // Held upright, it keeps the narrow responsive layout (and is asked to rotate).
+    // Held upright, it keeps the narrow responsive layout.
     // (held upright — gameplay — the same space turned on its side, 768×1366, so the interface is the same size
     // either way up instead of twice as big upright)
     const touchLand = !desktop && W > H, touchUp = !desktop && !touchLand && typeof TOUCH_DEVICE !== 'undefined' && TOUCH_DEVICE;

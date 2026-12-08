@@ -1,4 +1,4 @@
-// CHROMIUM_PATH=/usr/bin/chromium node tests/mobile-column-alignment-e2e.mjs
+// CHROMIUM_PATH=/usr/bin/chromium node tests/mobile-results-e2e.mjs
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { readFileSync, mkdirSync, writeFileSync } from 'node:fs';
@@ -15,7 +15,14 @@ await new Promise(r => server.once('listening', r)); let browser;
 try {
   browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined, args: ['--no-sandbox', '--autoplay-policy=no-user-gesture-required'] });
   const page = await browser.newPage({ viewport: { width: 1280, height: 591 }, isMobile: true, hasTouch: true, deviceScaleFactor: 1 }), errors = [];
-  await page.addInitScript(() => localStorage.setItem('am.noInstallPrompt', '1'));
+  await page.addInitScript(() => {
+    localStorage.setItem('am.noInstallPrompt', '1');
+    window.orientationRequests = [];
+    screen.orientation.lock = async kind => {
+      window.orientationRequests.push(kind);
+      throw new DOMException('Orientation lock unavailable', 'NotSupportedError');
+    };
+  });
   page.on('pageerror', e => errors.push(e.message));
   await page.goto(`http://127.0.0.1:${server.address().port}`); await page.waitForFunction(() => document.querySelector('#loading-screen.done'));
   if (await page.$('.onboarding')) {
@@ -24,6 +31,31 @@ try {
     await page.waitForSelector('.setup-step-wom, .setup-step-mobile'); await page.evaluate(() => Onboarding.finish());
   }
   await page.waitForFunction(() => !Screens.busy);
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.evaluate(() => {
+    Overlays.closeAll();
+    HomeScreen.setState('top', true);
+  });
+  await page.locator('.lz-btn[data-id="play"]').click({ trial: true });
+  assert.equal(await page.locator('.rot-prompt').count(), 0);
+  assert.equal(await page.evaluate(() => window.orientationRequests.at(-1)), 'landscape');
+
+  await page.setViewportSize({ width: 844, height: 390 });
+  await page.evaluate(async () => {
+    const beatmap = await (await fetch('/tests/fixtures/test-set.osz')).blob();
+    const report = await BeatmapManager.importFiles([new File([beatmap], 'test-set.osz')]);
+    if (!report.sets.length) throw new Error(report.errors.join());
+    const map = [...BeatmapManager.maps.values()].find(map => map.keys === 4 && !map.problems.length);
+    Settings.set('gameplay.mobileLayout', 'portrait');
+    window.orientationRequests.length = 0;
+    await AudioManager.resume();
+    Game.launch({ mapId: map.id, mods: ['NF'], mode: 'play', quick: true });
+  });
+  await page.waitForFunction(() => GameplayScreen.s?.running);
+  assert.equal(await page.evaluate(() => window.orientationRequests[0]), 'portrait');
+  assert.equal(await page.evaluate(() => GameplayScreen.renderer.W > GameplayScreen.renderer.H), true);
+  assert.equal(await page.locator('.rot-prompt').count(), 0);
 
   for (const viewport of [{width:591,height:1280},{width:360,height:740},{width:1280,height:591},{width:844,height:390}]) {
     await page.setViewportSize(viewport);
@@ -42,13 +74,15 @@ try {
       if(cr.bottom>footer.top+2 || cr.top<0) throw Error('Normal result card does not fit above footer');
       const actions=[...document.querySelectorAll('.res-actions button')].map(e=>({name:e.getAttribute('aria-label')||e.textContent,r:rect(e)}));
       for(const a of actions) if(a.r.x < -1 || a.r.right > innerWidth+1 || a.r.y < 0 || a.r.bottom > innerHeight+1) throw Error('Unreachable action '+JSON.stringify(a));
-      if(Orientation.wanted()!=='portrait') throw Error('Portrait results ignored');
-      Settings.set('gameplay.mobileLayout','expanded'); if(Orientation.wanted()!=='landscape') throw Error('Expanded results ignored');
-      Settings.set('gameplay.mobileLayout','auto'); if(Orientation.wanted()!=='any') throw Error('Auto results ignored');
+      if(document.querySelector('.rot-prompt')) throw Error('Results show a rotate prompt');
+      if(window.orientationRequests.at(-1)!=='portrait') throw Error('Portrait results ignored');
+      Settings.set('gameplay.mobileLayout','expanded'); if(window.orientationRequests.at(-1)!=='landscape') throw Error('Expanded results ignored');
+      Settings.set('gameplay.mobileLayout','auto'); if(window.orientationRequests.at(-1)!=='any') throw Error('Auto results ignored');
       return actions;
     });
     console.log(viewport, out);
     await page.screenshot({path:`/tmp/mobile-results-${viewport.width}.png`});
   }
-  console.log('PASS mobile results orientation and reachable actions');
+  assert.deepEqual(errors, []);
+  console.log('PASS mobile orientation requests, gameplay without a rotate prompt, and reachable results actions');
 } finally { if(browser) await browser.close(); server.close(); }

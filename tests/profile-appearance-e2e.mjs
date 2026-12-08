@@ -165,17 +165,13 @@ try {
   await mobile.getByRole('button', { name: 'Cancel', exact: true }).click();
   await mobile.waitForSelector('.pa-editor', { state: 'detached' });
   await mobile.setViewportSize({ width: 390, height: 844 });
-  await mobile.waitForSelector('.rot-prompt:not([hidden])');
+  assert.equal(await mobile.locator('.rot-prompt').count(), 0);
   assert.equal(await mobile.evaluate(() => Orientation.wanted()), 'landscape');
-  await mobile.setViewportSize({ width: 844, height: 390 });
-  await mobile.waitForSelector('.rot-prompt[hidden]', { state: 'attached' });
   await mobile.getByRole('button', { name: 'Customize profile', exact: true }).click();
   await matchingBanner(mobile);
-  // Unsupported orientation locks use the same sideways prompt as the game's other menus, including in the editor.
-  await mobile.setViewportSize({ width: 390, height: 844 }); await matchingBanner(mobile);
-  await mobile.waitForSelector('.rot-prompt:not([hidden])');
+  // The profile editor stays usable in portrait when the browser denies the landscape lock.
+  assert.equal(await mobile.locator('.rot-prompt').count(), 0);
   await mobile.setViewportSize({ width: 844, height: 390 }); await matchingBanner(mobile);
-  await mobile.waitForSelector('.rot-prompt[hidden]', { state: 'attached' });
   assert.equal(await mobile.evaluate(() => window.profileOrientationLocks.at(-1)), 'landscape');
   await mobile.getByRole('button', { name: 'Midnight profile style' }).click();
   assert.equal(await mobile.locator('.pa-preview-cover').evaluate(el => getComputedStyle(el, '::before').backgroundImage), 'none');
@@ -193,9 +189,8 @@ try {
   await mobile.waitForSelector('.pf-community-tag');
   assert.equal(await mobile.evaluate(() => Orientation.wanted()), 'landscape');
   await mobile.setViewportSize({ width: 390, height: 844 });
-  await mobile.waitForSelector('.rot-prompt:not([hidden])');
+  assert.equal(await mobile.locator('.rot-prompt').count(), 0);
   await mobile.setViewportSize({ width: 844, height: 390 });
-  await mobile.waitForSelector('.rot-prompt[hidden]', { state: 'attached' });
   const profileFit = await mobile.locator('.pf-header').evaluate(el => { const header = el.getBoundingClientRect(), content = el.querySelector('.pf-top-in').getBoundingClientRect(); return content.bottom <= header.bottom + 1 && el.scrollWidth <= el.clientWidth + 1; });
   assert.equal(profileFit, true);
   console.log('PASS: appearance restore, mobile editor fit/readability, mobile save and remote profile layout');

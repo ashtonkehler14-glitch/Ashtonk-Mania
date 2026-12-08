@@ -4139,16 +4139,6 @@ html.touch img { -webkit-user-drag: none; }
 .pd-btn .pd-fill { --p: 0; position: absolute; top: 0; bottom: 0; left: 10%; width: calc(var(--p) * 80%); z-index: -1; transform: skewX(-11.31deg); background: rgba(255, 255, 255, .3); mix-blend-mode: plus-lighter; pointer-events: none; transition: left calc(400ms * var(--anim)) var(--ease-out); }
 .pd-btn.danger:hover .pd-fill, .pd-btn.danger:focus-visible .pd-fill { left: 5%; width: calc(var(--p) * 90%); }
 
-/* phones, as lazer's app: the game sideways, gameplay upright; held the other way, a prompt covers the screen */
-.rot-prompt { position: fixed; inset: 0; z-index: 9000; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 24px; background: #0d0b12; color: #fff; text-align: center; font-family: Sora, system-ui, sans-serif; }
-.rot-prompt[hidden] { display: none; }
-.rot-prompt b { font-size: 1.3rem; font-weight: 700; }
-.rot-prompt span { color: rgba(255, 255, 255, .6); font-size: .95rem; }
-.rot-ph { width: 46px; height: 78px; margin-bottom: 14px; border: 3px solid #fff; border-radius: 9px; animation: rotSide 2s cubic-bezier(.22, 1, .36, 1) infinite; }
-.rot-prompt.to-up .rot-ph { animation-name: rotUp; }
-@keyframes rotSide { 0%, 20% { transform: rotate(0); } 50%, 80% { transform: rotate(-90deg); } 100% { transform: rotate(0); } }
-@keyframes rotUp { 0%, 20% { transform: rotate(-90deg); } 50%, 80% { transform: rotate(0); } 100% { transform: rotate(-90deg); } }
-
 /* lazer's PlayerLoaderDisclaimer: top left of the loader, 270 + padding wide; a 7px Orange1 bar, a 17px bold title
    and 16px text, on Background4 at 10% */
 .pl-disclaimers { position: absolute; top: 40px; left: 28px; width: 290px; display: flex; flex-direction: column; gap: 10px; animation: plSideL 500ms cubic-bezier(.22, 1, .36, 1) both; }
@@ -10226,16 +10216,6 @@ html.touch img { -webkit-user-drag: none; }
 .pd-btn.danger { --c: #b2242a !important; }
 .pd-btn .pd-fill { --p: 0; position: absolute; top: 0; bottom: 0; left: 10%; width: calc(var(--p) * 80%); z-index: -1; transform: skewX(-11.31deg); background: rgba(255, 255, 255, .3); mix-blend-mode: plus-lighter; pointer-events: none; transition: left calc(400ms * var(--anim)) var(--ease-out); }
 .pd-btn.danger:hover .pd-fill, .pd-btn.danger:focus-visible .pd-fill { left: 5%; width: calc(var(--p) * 90%); }
-
-/* phones, as lazer's app: the game sideways, gameplay upright; held the other way, a prompt covers the screen */
-.rot-prompt { position: fixed; inset: 0; z-index: 9000; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 24px; background: #0d0b12; color: #fff; text-align: center; font-family: Torus, Outfit, system-ui, sans-serif; }
-.rot-prompt[hidden] { display: none; }
-.rot-prompt b { font-size: 1.3rem; font-weight: 700; }
-.rot-prompt span { color: rgba(255, 255, 255, .6); font-size: .95rem; }
-.rot-ph { width: 46px; height: 78px; margin-bottom: 14px; border: 3px solid #fff; border-radius: 9px; animation: rotSide 2s cubic-bezier(.22, 1, .36, 1) infinite; }
-.rot-prompt.to-up .rot-ph { animation-name: rotUp; }
-@keyframes rotSide { 0%, 20% { transform: rotate(0); } 50%, 80% { transform: rotate(-90deg); } 100% { transform: rotate(0); } }
-@keyframes rotUp { 0%, 20% { transform: rotate(-90deg); } 50%, 80% { transform: rotate(0); } 100% { transform: rotate(-90deg); } }
 
 /* lazer's PlayerLoaderDisclaimer: top left of the loader, 270 + padding wide; a 7px Orange1 bar, a 17px bold title
    and 16px text, on Background4 at 10% */
@@ -21846,7 +21826,7 @@ const Zoom = {
     const desktop = typeof matchMedia === 'function' && matchMedia('(hover: hover)').matches; // (the same test the narrow-screen CSS uses)
     // a phone or tablet held sideways gets the full interface too, exactly as osu!lazer on Android does: the same
     // 1366×768 layout as a computer, scaled to the screen (so a phone shows what a desktop window shows, smaller).
-    // Held upright, it keeps the narrow responsive layout (and is asked to rotate).
+    // Held upright, it keeps the narrow responsive layout.
     // (held upright — gameplay — the same space turned on its side, 768×1366, so the interface is the same size
     // either way up instead of twice as big upright)
     const touchLand = !desktop && W > H, touchUp = !desktop && !touchLand && typeof TOUCH_DEVICE !== 'undefined' && TOUCH_DEVICE;
@@ -27391,8 +27371,7 @@ const Game = {
 
 /** Gameplay fills the screen: fullscreen while playing (the setting, on by default). On phones and tablets, as in
  *  lazer's mobile app, the game is used sideways and songs as Settings → Mobile layout says: the screen turns upright
- *  for the song (Portrait) and back sideways after (where the browser lets it lock the turn; otherwise Orientation
- *  asks — see 19d-mobile).
+ *  for the song (Portrait) and back sideways in the menus when the browser allows orientation locking.
  *  Leave fullscreen mid-song (the browser's bar swiped back, Esc) and a tap or click on the game puts it back. */
 /** The screen stays on while playing (a song with few notes would otherwise let a phone dim and lock). */
 const WakeLock = {
@@ -27424,7 +27403,7 @@ const PlayScreen = {
     else this.lock();
   },
   // (a song is played upright or sideways, as Settings → Mobile layout says)
-  lock() { if (this.phone() && typeof Orientation !== 'undefined') Orientation.lock(Orientation.wanted()); },
+  lock() { if (this.phone() && typeof Orientation !== 'undefined') Orientation.lock(Orientation.wanted('gameplay')); },
   unlock() {
     if (this._keys) { this._keys = false; try { navigator.keyboard && navigator.keyboard.unlock && navigator.keyboard.unlock(); } catch { /* not supported */ } }
     if (!document.fullscreenElement) this._ours = false;
@@ -27596,7 +27575,7 @@ const GameplayScreen = {
     if (document.activeElement && document.activeElement !== document.body && document.activeElement.blur) document.activeElement.blur();
     el.tabIndex = -1; requestAnimationFrame(() => { if (el.isConnected) el.focus({ preventScroll: true }); });
     el.addEventListener('pointerdown', () => { if (document.activeElement !== el && !(document.activeElement && /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName))) el.focus({ preventScroll: true }); });
-    // turning the phone mid-song stops it for a tap, so the new layout (or the prompt to turn it back) doesn't cost notes
+    // turning the phone mid-song stops it for a tap, so the new layout doesn't cost notes
     this._upright = typeof Mobile !== 'undefined' && Mobile.portrait;
     this._orient = () => {
       this.checkOverStage(); // (the board may lie over the columns now, or no longer)
@@ -28028,8 +28007,7 @@ const GameplayScreen = {
         await sleep(100);
       }
     } else {
-      // (and, on a phone held the wrong way for Settings → Mobile layout, till it's turned: the prompt covers the song)
-      while (this._tok === tok && ((!this.loaderSkip && (performance.now() - this.loaderT0 < min || this.loaderHold)) || (typeof Orientation !== 'undefined' && Orientation.wrong()))) await sleep(50);
+      while (this._tok === tok && !this.loaderSkip && (performance.now() - this.loaderT0 < min || this.loaderHold)) await sleep(50);
     }
     if (this._tok !== tok) return;
     const el = this.loaderEl;
@@ -29088,9 +29066,7 @@ Skin         ${SkinManager.current.name} (${s.layout.from4K ? 'skin.ini [Mania] 
 
   // ─────────────────────────────── pause / fail / complete ───────────────────────────────
   phone() { return typeof Mobile !== 'undefined' && Mobile.touch; },
-  /** Phones: the song stops where it is, and instead of the pause menu, lazer's "click to resume": a tap anywhere
-   *  (once the phone is held upright again — the turn prompt covers it till then) goes back to fullscreen and on.
-   *  Used when the phone is turned, fullscreen is left or another app comes up. */
+  /** Phones: a tap resumes the song from where it paused after turning the phone, leaving fullscreen or switching apps. */
   tapToResume() {
     const s = this.s;
     if (this.params.skinEditor || s?.editorPreview) return;
@@ -32252,6 +32228,9 @@ const SkinsScreen = {
  *  (osu!lazer shows its changelog after an update); new players start with everything marked as seen. */
 // What's new: only what a player will notice, in a few words each (no behind-the-scenes changes)
 const CHANGELOG = [
+  { id: '2026.12.08', title: 'Mobile rotation without prompts', sections: [
+    { title: 'Mobile', items: ['The game switches to the preferred orientation when your browser allows it. If it can’t switch, menus and songs stay usable in the current orientation.'] }
+  ] },
   { id: '2026.12.07e', title: 'Mobile audio stays in the game', sections: [
     { title: 'Audio', items: ['Game audio no longer registers as lock-screen playback on iPhone and iPad. It follows the device’s Silent Mode.'] }
   ] },
@@ -39504,41 +39483,22 @@ const Keyboard = {
 };
 if (Mobile.touch) Keyboard.init();
 
-/** Which way the phone is held, as lazer's mobile app: the game is used sideways, and songs are played the way
- *  Settings → Mobile layout says — whichever way it's held (Automatic, to begin with: a browser can't turn the screen
- *  for a song as lazer's app does, and asking everyone to turn it got in the way), or always upright or sideways. The
- *  screen is locked that way where
- *  the browser allows it (the installed app, or fullscreen); otherwise a prompt covers the screen until the phone is
- *  turned (a song waits for it, and one under way stops for a tap). */
+/** Request the preferred orientation on supported browsers. The responsive layout follows the viewport if locking is unavailable. */
 const Orientation = {
-  el: null,
-  /** Menus, including profiles, stay sideways; songs and results follow Mobile layout. */
-  wanted() {
-    const n = typeof Screens !== 'undefined' ? Screens.currentName : '';
-    if (n === 'gameplay' || n === 'results') { const m = typeof Settings !== 'undefined' ? Settings.get('gameplay.mobileLayout') : 'auto'; return m === 'portrait' ? 'portrait' : m === 'landscape' || m === 'expanded' ? 'landscape' : 'any'; }
-    return 'landscape';
+  wanted(screenName = Screens.currentName) {
+    if (screenName !== 'gameplay' && screenName !== 'results') return 'landscape';
+    const layout = Settings.get('gameplay.mobileLayout');
+    if (layout === 'portrait') return 'portrait';
+    return layout === 'landscape' || layout === 'expanded' ? 'landscape' : 'any';
   },
-  /** Whether the prompt to turn the phone is up. */
-  wrong() { return !!this.el && !this.el.hidden; },
-  lock(kind) { try { const o = screen.orientation; o && o.lock && o.lock(kind).catch(() => {}); } catch { /* not supported */ } this.update(); },
+  async lock(kind = this.wanted()) {
+    try { await screen.orientation?.lock?.(kind); } catch { /* browser does not allow orientation locking */ }
+  },
   init() {
-    if (this.el || !Mobile.touch) return;
-    this.el = h('div.rot-prompt', { hidden: true, role: 'alert' }, h('div.rot-ph'), h('b'), h('span'));
-    document.body.append(this.el);
-    window.addEventListener('resize', () => this.update());
-    document.addEventListener('fullscreenchange', () => this.lock(this.wanted()));
-    const hook = () => { if (typeof Bus === 'undefined') return setTimeout(hook, 200); Bus.on('screen:changed', () => this.lock(this.wanted())); Bus.on('settings:changed', k => { if (k === 'gameplay.mobileLayout' || k === '*') this.lock(this.wanted()); }); };
-    hook();
-    this.lock('landscape');
-  },
-  update() {
-    if (!this.el) return;
-    const want = this.wanted(), wrong = want === 'any' ? false : want === 'portrait' ? !Mobile.portrait : Mobile.portrait;
-    this.el.hidden = !wrong;
-    this.el.classList.toggle('to-up', want === 'portrait');
-    this.el.querySelector('b').textContent = want === 'portrait' ? 'Turn your device upright' : 'Turn your device sideways';
-    const song = typeof Screens !== 'undefined' && ['gameplay', 'results'].includes(Screens.currentName);
-    this.el.querySelector('span').textContent = song ? `Songs and results are shown ${want === 'portrait' ? 'upright' : 'sideways'} — Settings → Mobile layout.` : 'The menus are used sideways.';
+    document.addEventListener('fullscreenchange', () => this.lock());
+    Bus.on('screen:changed', () => this.lock());
+    Bus.on('settings:changed', key => { if (key === 'gameplay.mobileLayout' || key === '*') this.lock(); });
+    this.lock();
   },
 };
 
@@ -39567,7 +39527,7 @@ if (Mobile.touch) {
     if (document.fullscreenElement || !document.documentElement.requestFullscreen) return;
     if (document.querySelector('.mob-inst')) return; // (not while the install prompt is up)
     if (typeof Screens !== 'undefined' && Screens.currentName === 'gameplay') return;
-    document.documentElement.requestFullscreen({ navigationUI: 'hide' }).then(() => Orientation.lock(Orientation.wanted()), () => {});
+    document.documentElement.requestFullscreen({ navigationUI: 'hide' }).then(() => Orientation.lock(), () => {});
   };
   document.addEventListener('pointerup', full, true);
   // (back from the phone's own panels or another app: the layout is fitted to the whole screen again — the browser
@@ -42037,7 +41997,7 @@ const SpectatorChat = {
 const BUNDLED_KORI_VERSION = 2;
 /** This page's build (build.mjs puts it in, and the same one in public/sw.js): how an update is told from the page you
  *  already have. */
-const APP_BUILD = 'edb972bd6966';
+const APP_BUILD = 'b80b7daa63f4';
 
 const App = {
   lastReport: null,

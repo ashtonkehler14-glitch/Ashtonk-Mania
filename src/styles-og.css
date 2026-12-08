@@ -4150,16 +4150,6 @@ html.touch img { -webkit-user-drag: none; }
 .pd-btn .pd-fill { --p: 0; position: absolute; top: 0; bottom: 0; left: 10%; width: calc(var(--p) * 80%); z-index: -1; transform: skewX(-11.31deg); background: rgba(255, 255, 255, .3); mix-blend-mode: plus-lighter; pointer-events: none; transition: left calc(400ms * var(--anim)) var(--ease-out); }
 .pd-btn.danger:hover .pd-fill, .pd-btn.danger:focus-visible .pd-fill { left: 5%; width: calc(var(--p) * 90%); }
 
-/* phones, as lazer's app: the game sideways, gameplay upright; held the other way, a prompt covers the screen */
-.rot-prompt { position: fixed; inset: 0; z-index: 9000; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 24px; background: #0d0b12; color: #fff; text-align: center; font-family: Torus, Outfit, system-ui, sans-serif; }
-.rot-prompt[hidden] { display: none; }
-.rot-prompt b { font-size: 1.3rem; font-weight: 700; }
-.rot-prompt span { color: rgba(255, 255, 255, .6); font-size: .95rem; }
-.rot-ph { width: 46px; height: 78px; margin-bottom: 14px; border: 3px solid #fff; border-radius: 9px; animation: rotSide 2s cubic-bezier(.22, 1, .36, 1) infinite; }
-.rot-prompt.to-up .rot-ph { animation-name: rotUp; }
-@keyframes rotSide { 0%, 20% { transform: rotate(0); } 50%, 80% { transform: rotate(-90deg); } 100% { transform: rotate(0); } }
-@keyframes rotUp { 0%, 20% { transform: rotate(-90deg); } 50%, 80% { transform: rotate(0); } 100% { transform: rotate(-90deg); } }
-
 /* lazer's PlayerLoaderDisclaimer: top left of the loader, 270 + padding wide; a 7px Orange1 bar, a 17px bold title
    and 16px text, on Background4 at 10% */
 .pl-disclaimers { position: absolute; top: 40px; left: 28px; width: 290px; display: flex; flex-direction: column; gap: 10px; animation: plSideL 500ms cubic-bezier(.22, 1, .36, 1) both; }

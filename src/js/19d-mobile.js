@@ -277,41 +277,22 @@ const Keyboard = {
 };
 if (Mobile.touch) Keyboard.init();
 
-/** Which way the phone is held, as lazer's mobile app: the game is used sideways, and songs are played the way
- *  Settings → Mobile layout says — whichever way it's held (Automatic, to begin with: a browser can't turn the screen
- *  for a song as lazer's app does, and asking everyone to turn it got in the way), or always upright or sideways. The
- *  screen is locked that way where
- *  the browser allows it (the installed app, or fullscreen); otherwise a prompt covers the screen until the phone is
- *  turned (a song waits for it, and one under way stops for a tap). */
+/** Request the preferred orientation on supported browsers. The responsive layout follows the viewport if locking is unavailable. */
 const Orientation = {
-  el: null,
-  /** Menus, including profiles, stay sideways; songs and results follow Mobile layout. */
-  wanted() {
-    const n = typeof Screens !== 'undefined' ? Screens.currentName : '';
-    if (n === 'gameplay' || n === 'results') { const m = typeof Settings !== 'undefined' ? Settings.get('gameplay.mobileLayout') : 'auto'; return m === 'portrait' ? 'portrait' : m === 'landscape' || m === 'expanded' ? 'landscape' : 'any'; }
-    return 'landscape';
+  wanted(screenName = Screens.currentName) {
+    if (screenName !== 'gameplay' && screenName !== 'results') return 'landscape';
+    const layout = Settings.get('gameplay.mobileLayout');
+    if (layout === 'portrait') return 'portrait';
+    return layout === 'landscape' || layout === 'expanded' ? 'landscape' : 'any';
   },
-  /** Whether the prompt to turn the phone is up. */
-  wrong() { return !!this.el && !this.el.hidden; },
-  lock(kind) { try { const o = screen.orientation; o && o.lock && o.lock(kind).catch(() => {}); } catch { /* not supported */ } this.update(); },
+  async lock(kind = this.wanted()) {
+    try { await screen.orientation?.lock?.(kind); } catch { /* browser does not allow orientation locking */ }
+  },
   init() {
-    if (this.el || !Mobile.touch) return;
-    this.el = h('div.rot-prompt', { hidden: true, role: 'alert' }, h('div.rot-ph'), h('b'), h('span'));
-    document.body.append(this.el);
-    window.addEventListener('resize', () => this.update());
-    document.addEventListener('fullscreenchange', () => this.lock(this.wanted()));
-    const hook = () => { if (typeof Bus === 'undefined') return setTimeout(hook, 200); Bus.on('screen:changed', () => this.lock(this.wanted())); Bus.on('settings:changed', k => { if (k === 'gameplay.mobileLayout' || k === '*') this.lock(this.wanted()); }); };
-    hook();
-    this.lock('landscape');
-  },
-  update() {
-    if (!this.el) return;
-    const want = this.wanted(), wrong = want === 'any' ? false : want === 'portrait' ? !Mobile.portrait : Mobile.portrait;
-    this.el.hidden = !wrong;
-    this.el.classList.toggle('to-up', want === 'portrait');
-    this.el.querySelector('b').textContent = want === 'portrait' ? 'Turn your device upright' : 'Turn your device sideways';
-    const song = typeof Screens !== 'undefined' && ['gameplay', 'results'].includes(Screens.currentName);
-    this.el.querySelector('span').textContent = song ? `Songs and results are shown ${want === 'portrait' ? 'upright' : 'sideways'} — Settings → Mobile layout.` : 'The menus are used sideways.';
+    document.addEventListener('fullscreenchange', () => this.lock());
+    Bus.on('screen:changed', () => this.lock());
+    Bus.on('settings:changed', key => { if (key === 'gameplay.mobileLayout' || key === '*') this.lock(); });
+    this.lock();
   },
 };
 
@@ -340,7 +321,7 @@ if (Mobile.touch) {
     if (document.fullscreenElement || !document.documentElement.requestFullscreen) return;
     if (document.querySelector('.mob-inst')) return; // (not while the install prompt is up)
     if (typeof Screens !== 'undefined' && Screens.currentName === 'gameplay') return;
-    document.documentElement.requestFullscreen({ navigationUI: 'hide' }).then(() => Orientation.lock(Orientation.wanted()), () => {});
+    document.documentElement.requestFullscreen({ navigationUI: 'hide' }).then(() => Orientation.lock(), () => {});
   };
   document.addEventListener('pointerup', full, true);
   // (back from the phone's own panels or another app: the layout is fitted to the whole screen again — the browser
